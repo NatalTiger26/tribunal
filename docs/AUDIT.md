@@ -1,0 +1,19 @@
+# Audit trail
+
+Each OpenCode run is one turn of the spiral: intent, specification, context, plan, execution, verification, audit trail. Each turn has a file in `docs/turns/` and a row in the table below. I commit before every agent run, so each run's changes form their own diff.
+
+## Steps for each turn
+
+1. Copy `docs/turns/TEMPLATE.md` to `docs/turns/NN-short-name.md`. Fill in intent, requirements, context and the prompt.
+2. Commit: `Turn NN prompt: <what I am asking for and why> (<req IDs>)`.
+3. Run the prompt with OpenCode's plan agent. Read the plan against the spec and my context list. If the plan is wrong because context was missing, add the context and ask again. Do not patch the plan by hand.
+4. Switch to the build agent and let it execute the approved plan.
+5. Read the diff. Run the verification commands myself. Paste the agent's end-of-turn report and my results into the turn file.
+6. Commit: `Turn NN result: <what changed> because <why> (<req IDs>)`.
+7. Add a row below. Update "Current state" in `AGENTS.md` if anything changed.
+
+## Turns
+
+| Turn | File | Requirements | Prompt commit | Result commit | Verified by | Outcome |
+|---|---|---|---|---|---|---|
+| 00 | (manual setup) | none | | | reading | Spec, context file, asset pack, audit trail added |
