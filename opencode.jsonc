@@ -1,0 +1,26 @@
+{
+  // Permissions for OpenCode on this project.
+  // An instruction can be misread. A denied tool cannot be used.
+  // Last matching rule wins: broad rules first, exceptions after.
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [
+    { "action": "shell", "resource": "*", "effect": "ask" },
+    { "action": "shell", "resource": "uv run pytest *", "effect": "allow" },
+    { "action": "shell", "resource": "uv sync *", "effect": "allow" },
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git diff *", "effect": "allow" },
+    { "action": "shell", "resource": "git log *", "effect": "allow" },
+    { "action": "shell", "resource": "git commit *", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "git reset *", "effect": "deny" },
+    { "action": "shell", "resource": "git rebase *", "effect": "deny" },
+
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "edit", "resource": "*SPEC.md", "effect": "deny" },
+    { "action": "edit", "resource": "*docs/*", "effect": "deny" },
+    { "action": "edit", "resource": "*.env*", "effect": "deny" },
+    { "action": "edit", "resource": "*secrets.toml", "effect": "deny" },
+
+    { "action": "webfetch", "resource": "*", "effect": "ask" }
+  ]
+}
