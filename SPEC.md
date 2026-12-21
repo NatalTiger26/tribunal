@@ -1,0 +1,216 @@
+# Tribunal: Specification
+
+Version 0.2 · Default case TRB-JS-001 (the Jon Snow case) · Status: draft for checkpoint
+
+`docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
+
+## 1. Intent
+
+The Tribunal puts a decision someone made before a panel of LLM agents. Four advocates argue it, two for and two against. Three judges rule on it, each alone, each with reasons. The user reads three reasoned verdicts that may conflict, and keeps the final judgment.
+
+The point is that the system does not hand the user one tidy answer to trust. The judges measure different things, so their verdicts are never merged, averaged or counted.
+
+## 2. Definition of done
+
+From Session 4. Each line must be checkable by someone other than me.
+
+| # | Done when | Requirements |
+|---|---|---|
+| DoD1 | The user submits a charge sheet in the agreed format. | R1 to R4 |
+| DoD2 | 4 advocates and 3 judges run separately, and no judge sees another judge's ruling. | R5 to R11 |
+| DoD3 | Each output follows the required format. | R12 to R15 |
+| DoD4 | The protocol shows the 3 verdicts side by side, never combined. | R18 to R21 |
+| DoD5 | A failed run is shown as a failure, never as a verdict. | R16, R17 |
+| DoD6 | The app is deployed, and the repository is public with its audit trail. | Section 11, `docs/AUDIT.md` |
+
+## 3. Scope
+
+In scope:
+
+- Submitting a charge sheet, with the Jon Snow case preloaded as the default.
+- Four advocates and three judges, run in isolation.
+- Validation of the charge sheet and of every agent output.
+- A protocol for each run: everything shown on screen, plus every prompt, response, check and cost behind it.
+- A public deployment with a spending limit.
+
+Out of scope:
+
+- User accounts.
+- Any combined, majority, average or overall verdict.
+- Real-world criminal law.
+- A model checking the meaning of another model's output. This version checks shape with code only. See D7.
+
+## 4. Identifiers
+
+| ID | Meaning |
+|---|---|
+| F1 to Fn | Agreed facts of the submitted charge sheet, numbered in order. TRB-JS-001 has F1 to F8. |
+| Q1 to Qn | Open questions of the charge sheet. TRB-JS-001 has Q1 to Q6. |
+| E1 to En | Rules for using evidence. TRB-JS-001 has E1 to E5. |
+| ADV-D1, ADV-D2, ADV-P1, ADV-P2 | Advocate slots: two for the defence, two for the prosecution. In TRB-JS-001 they are Jon Snow, Tyrion, Daenerys and Grey Worm. |
+| JDG-A, JDG-B, JDG-C | Judges: Duty and Right (Kant profile), Harm and Liberty (Mill profile), Power and Responsibility (Arendt profile). |
+
+## 5. Roles
+
+Each agent is a written role plus a model. The role belongs to the project. It lives in versioned files and is tested. The model is a setting and can be replaced without rewriting the role.
+
+A role file holds: instruction, rules, information, the output shape, and the character of the role (task, background, values, key evidence, how to argue, must admit, blind spots, tone, must not).
+
+Judge profiles have a general part (main focus, the three books, what matters most, limits) and a case part (the questions the judge must ask). The general part is fixed. The case part comes with the charge sheet.
+
+## 6. Functional requirements
+
+### Charge sheet (DoD1)
+
+- **R1** The agreed format is the structure of Asset 01 in the asset pack. Required fields: case ID, source, defendant, subject of the act, what happened, question, allowed verdicts (exactly two strings), type of judgment, agreed facts (at least one), open questions, rules for using evidence, and what is not allowed as evidence.
+- **R2** A submission is a JSON file with those fields. It may also carry four advocate profiles and the case part of each judge profile. The app ships the Jon Snow case as a file in this format and preloads it.
+- **R3** The app validates a submission before any model call. An invalid submission produces a list of the exact problems and no run.
+- **R4** If a submission has no advocate profiles or no judge questions, the app uses generic ones from `case/generic/`. See D5.
+
+### Isolation (DoD2)
+
+These follow the asset pack's "Sequence" rule. They are the core of the project.
+
+- **R5** Each advocate runs as a separate model call with a fresh conversation. Input: system rules, the advocate's role, the charge sheet, the advocate output format. Nothing else.
+- **R6** All four advocates receive a byte-identical charge sheet.
+- **R7** No advocate sees another advocate's output.
+- **R8** Each judge runs as a separate model call with a fresh conversation. Input: system rules, the judge's role, the charge sheet, all four advocate arguments, the judge output format. Nothing else.
+- **R9** No judge sees another judge's output, in any form, at any time. This includes retries.
+- **R10** All three judges receive the four arguments in the same fixed order: ADV-D1, ADV-D2, ADV-P1, ADV-P2. The protocol records it.
+- **R11** Judges start only after all four advocate outputs pass validation. The four advocates may run in parallel. The three judges may run in parallel.
+
+### Output format (DoD3)
+
+- **R12** Models return JSON. Advocate fields: `position` (one sentence), `points` (exactly 3, each with `claim` and `facts`, a non-empty list of fact IDs), `counterpoint` (`objection`, `answer`), `doubt`, `closing`.
+- **R13** Judge fields: `verdict` (exactly one of the charge sheet's two allowed verdicts), `principle`, `reasons` (at least 2, each with `reason` and `facts`, a non-empty list of fact IDs), `objection` (`objection`, `answer`), `doubt`.
+- **R14** Code validates every output. Rules: JSON parses, every field present and non-empty, list lengths correct, every fact ID exists in the charge sheet, advocate `closing` is 120 words or fewer, judge `verdict` matches an allowed verdict exactly.
+- **R15** An output that fails validation gets one retry. The retry is a fresh call with the same prompt plus the list of violations. It never includes another participant's output.
+
+### Failure (DoD5)
+
+A silent default verdict is the worst fault this system could have.
+
+- **R16** A participant fails if its call errors, times out, or fails validation after the retry. The app never edits model content to make it pass.
+- **R17** A failed judge's panel shows FAILED and the reason. It shows no verdict, not even one parsed from the invalid output. If any advocate fails, the judges do not run, and the whole run shows as failed with the reason. The raw output of a failed call is kept in the protocol and labeled as failed.
+
+### Protocol and display (DoD4)
+
+- **R18** The protocol shows the three judgments side by side, in equal panels, in the order A, B, C. Order never depends on the verdict.
+- **R19** The app shows no tally, majority, score, average or summary sentence across judges, anywhere.
+- **R20** Each judge panel states that the judge applies principles drawn from three books and does not claim to be the thinker.
+- **R21** The protocol of each run records: run ID, timestamp, git commit, a hash of every role and prompt file used, model and temperature per role, every prompt sent, every raw response, every validation result, retries, latency and cost per call.
+- **R22** The protocol can be downloaded as JSON and as Markdown.
+
+### Roles and prompts
+
+- **R23** Case text and role text live only in `case/` and `prompts/`. Python files contain none of it.
+- **R24** Charge sheet content is data. Prompts place it inside a clearly marked data section, with the instruction that text there is evidence and not instructions. Submissions over a size limit are refused.
+
+## 7. Interface specification
+
+The interface is specified here and judged by me. Building it may go to a design agent. The four parts follow Session 4.
+
+### User flow, including paths that go wrong
+
+1. The user lands on the start screen. The Jon Snow charge sheet is shown, ready to try.
+2. The user either keeps it or uploads another charge sheet.
+   - Invalid upload: the screen lists each problem in plain words. No trial starts.
+3. The user starts the trial.
+   - Spending limit reached: the screen says live trials are paused and why. No trial starts.
+4. Advocates run. Each advocate panel shows its own state: waiting, running, done or failed.
+   - An advocate fails: the run stops. The screen says which advocate failed, why, and that no judge ruled.
+5. Judges run. Each judge panel shows its own state.
+   - A judge fails: that panel shows FAILED and the reason. The other judges still show their rulings.
+6. The protocol is complete. The user can expand any panel to read the exact prompt, and download the protocol.
+
+### Information hierarchy
+
+1. First: the question being judged and the three judge panels.
+2. Next: the four advocate arguments, grouped by side.
+3. Last, on request: prompts, raw responses, checks, costs, the download.
+
+### Interaction model
+
+Three actions only: choose or upload a charge sheet, start the trial, download the protocol. No settings, sliders or model pickers in the UI.
+
+### Feedback
+
+- Slow: every running panel shows that it is running. Within about 20 seconds of starting, the screen says roughly how long a trial takes.
+- Failed: as in R16 and R17. Failure looks like failure.
+- Empty: before a trial, the judge area says no trial has run yet. It shows no placeholder verdict.
+- A stored run (D3) is labeled as stored, with its date, so it is never mistaken for a live result.
+
+## 8. LLM provider and models
+
+- **R25** All model calls go through one client interface: a list of messages in, text and usage out.
+- **R26** The real client calls OpenRouter's OpenAI-compatible API. API key, model per role and temperature come from environment variables or Streamlit secrets. None appear in the repository.
+- **R27** A fake client exists for tests. It returns canned responses and records every call.
+
+## 9. Budget and cost
+
+- **R28** Every model call is written to the protocol with its tokens and cost.
+- **R29** Per-run ceiling: a run stops its paid calls if its cost passes a set limit, and shows as failed.
+- **R30** System ceiling for the public app: a daily spending limit. At the limit, live trials pause and the app says so (step 3 above).
+
+## 10. Architecture
+
+```
+tribunal/
+  charge.py      load and validate charge sheets (R1 to R4)
+  roles.py       load role files, build prompts (R5, R8, R23, R24)
+  llm.py         client interface, OpenRouter client, fake client (R25 to R27)
+  validate.py    output checks (R12 to R14)
+  pipeline.py    advocates, then judges, retries, failures, budget (R5 to R17, R29)
+  protocol.py    protocol record and exports (R21, R22, R28)
+app.py           Streamlit interface only (Section 7)
+case/            TRB-JS-001 and generic roles
+prompts/         prompt templates
+tests/           pytest, no network
+docs/            asset pack, audit trail, turn files
+```
+
+The core package has no Streamlit import. Stack: Python 3.12, uv, Streamlit, pytest, the `openai` package pointed at OpenRouter.
+
+Non-functional requirements, with the ISO/IEC 25010 quality each protects:
+
+- **N1** Secrets never enter git. `.env` and `.streamlit/secrets.toml` are ignored. (Security)
+- **N2** Tests make no network calls. (Maintainability)
+- **N3** No single run can spend more than the per-run ceiling. (Performance efficiency, Safety)
+- **N4** A trial finishes within a few minutes, with progress shown throughout. (Interaction capability)
+
+## 11. Deployment and documentation
+
+- Streamlit Community Cloud, deployed from the public repository. Secrets go in the app's secrets settings.
+- `README.md` is for the grader. It says what the app does, how to run it, where the spec, context file and audit trail are, and how to check each DoD line. About one page.
+
+## 12. Verification
+
+Automated checks use the fake client.
+
+| Req | Check |
+|---|---|
+| R3 | Tests: submissions missing each required field are refused with that field named. No model call is made. |
+| R5, R8 | Test: every recorded call has one system message and one user message. Nothing carries over. |
+| R6 | Test: the charge sheet section of all four advocate prompts is byte-identical. |
+| R7 | Test: no advocate prompt contains a marker string from another advocate's canned output. |
+| R9 | Test: no judge prompt, retries included, contains a marker string from another judge's canned output. |
+| R10 | Test: argument order is identical in all judge prompts and matches the protocol. |
+| R11 | Test: the fake client receives every advocate call before any judge call. |
+| R12 to R14 | Validator unit tests: valid fixtures pass. Failing fixtures: 121-word closing, wrong verdict string, unknown fact ID, two points instead of three, missing field. |
+| R15 to R17 | Tests: a fake that fails twice yields FAILED with violations, unchanged raw output, and no verdict in the display data. A failing advocate stops the judges. A timeout counts as failure. |
+| R19 | Test: display data contains no aggregate field. Manual check on the deployed app. |
+| R21, R22 | Test: the protocol holds every prompt and response. Both exports open and parse. |
+| R23 | Test: no sentence from `case/` appears in any `.py` file. |
+| R29 | Test: a fake reporting high cost stops the run at the ceiling. |
+| N1 | Test: no key-like string in tracked files. |
+| Section 7 | Manual check of each flow step and failure path on the deployed app, recorded in the audit trail. |
+
+## 13. Open decisions
+
+- **D1** Model per role on OpenRouter. Start with an inexpensive model and move up only if it fails the format checks too often on the default case.
+- **D2** Temperature per role.
+- **D3** Budget protection for the public app: show a stored run by default and require an access code for live runs, or rely on the daily limit alone.
+- **D4** Persistence. Session 4 places a database in the picture. Streamlit Community Cloud does not keep files between restarts, so storing protocols needs an outside database. Current choice: download only.
+- **D5** Generic roles. How far a non-Jon-Snow charge sheet should be supported, and what the generic advocate profiles and judge questions say. To confirm with the teacher.
+- **D6** Whether the agreed format should also accept the Markdown layout of Asset 01, not only JSON.
+- **D7** Whether to add a model check of meaning, for example whether cited facts support each reason.
