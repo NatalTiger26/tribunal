@@ -16,4 +16,5 @@ Each OpenCode run is one turn of the spiral: intent, specification, context, pla
 
 | Turn | File | Requirements | Prompt commit | Result commit | Verified by | Outcome |
 |---|---|---|---|---|---|---|
-| 00 | (manual setup) | none | | | reading | Spec, context file, asset pack, audit trail added |
+| 00 | (manual setup) | none | none | 8573e3c to db7830c | reading, permission check: git commit blocked by opencode.jsonc | Spec, context file, asset pack, audit trail added |
+| 01 | turns/01-scaffold.md | R25, R26, R27, N1, N2 | 4ee5ac7 | this commit | uv run pytest (6 passed), grep for key literals, diff read | Scaffold, model client interface, OpenRouter and fake clients |

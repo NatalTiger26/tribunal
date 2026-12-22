@@ -1,0 +1,21 @@
+[project]
+name = "tribunal"
+version = "0.1.0"
+description = "LLM advocates and judges ruling on a charge sheet (see SPEC.md)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "openai",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["tribunal"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

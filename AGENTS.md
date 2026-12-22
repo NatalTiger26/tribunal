@@ -69,6 +69,7 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 ## Current state
 
 - Turn 00: spec, context file, asset pack and audit trail committed. No code yet.
+- Turn 01: uv project, tribunal/llm.py with client interface, OpenRouterClient and FakeClient, 6 tests passing.
 
 ## Decisions log
 
