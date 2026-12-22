@@ -40,8 +40,18 @@ First give me a plan, and list any assumption you cannot verify. Wait for my app
 
 ## 5. Plan
 
+Plan: rewrite README.md only, keep the title and opening paragraph, add the eight headings in order, fenced bash blocks for every command, a tree of existing paths only, app marked as planned. Assumptions it flagged: the uv install command and docs URL come from outside the repo, and the repo URL comes from the prompt. Accepted as is.
+
+Model: plan and build both ran on DeepSeek V4.1 Flash 1214 Free (OpenCode free tier). The paid model, DeepSeek V4 Flash Latest via OpenRouter, failed at the start of the build because the key lacked credit, and the build was re-run on the free model.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised: README.md rewritten, no other file changed, no commit. uv sync clean. uv run pytest 6 passed before and after the edit. README is 89 lines. The eight headings are in the required order. Five bash blocks and one tree block, no indented command blocks. No semicolons, em dashes, images or badges. Every path in Project structure exists. Not run, as instructed: git clone, the uv install script, the uv docs link.
 
 ## 7. Verification
 
+Ran myself: git diff --stat shows only README.md. grep of headings shows the required order. uv run pytest, 6 passed. Read the README in full as a new reader. The app section states the app is not built yet.
+
 ## 8. Outcome
+
+Done. Answers the reviewer's README warning as far as is honest before the app exists. Next: add OpenRouter credit, then Turn 02.
