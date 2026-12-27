@@ -23,6 +23,12 @@ Jon Snow Case Asset Pack
 > four arguments, and the verdict format. Run each judge separately.
 > Never show one judge another judge's ruling.
 >
+> **Two versions** Build the Tribunal in 2 versions. In version 1, the
+> same LLM plays all 7 participants: the 4 advocates and the 3 judges.
+> In version 2, each of the 7 participants is played by a different LLM,
+> so you use 7 LLMs. Everything else is the same in both versions: the
+> charge sheet, the profiles, the sequence and the output formats.
+>
 > **What counts as evidence** Use only two sources of facts: the agreed
 > facts in the charge sheet, and what happens in the HBO TV series. A
 > guess about the future, or about what Jon could have done instead,
