@@ -1,6 +1,6 @@
 # Turn 02: charge sheet format, loader and validation
 
-Date: 2026-12-22
+Date: 2026-12-28
 
 ## 1. Intent
 
