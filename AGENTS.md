@@ -40,6 +40,8 @@ docs/       asset pack, audit trail
 7. Tests use the fake client and make no network calls (N2, R27).
 8. Do not change `SPEC.md`. If it looks wrong, incomplete or contradictory, stop and say so.
 9. Do not add dependencies without saying why.
+10. Never open, read, print or search `.env` files or `.streamlit/secrets.toml`. They hold real keys. Use `secrets.example.toml` for the key names.
+11. Never run anything that makes a live model call, such as `scripts/live_run.py` or a live trial in the app. I run those myself.
 
 Commits and pushes are blocked in `opencode.jsonc`. I commit.
 
@@ -70,6 +72,7 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 
 - Turn 00: spec, context file, asset pack and audit trail committed. No code yet.
 - Turn 01: uv project, tribunal/llm.py with client interface, OpenRouterClient and FakeClient, 6 tests passing.
+- Turn 01b: README with install, configuration, test and run sections.
 
 ## Decisions log
 
@@ -79,4 +82,10 @@ Each entry says what was decided and why, on the day it was decided.
 - 2026-12-21: OpenRouter as the model provider. Named in Session 4, OpenAI-compatible, and lets each role use a different model.
 - 2026-12-21: Agent outputs as JSON. Shape can then be checked by code, not by reading.
 - 2026-12-21: Judges see the arguments in a fixed order. Every judge gets the same input, and the order is recorded.
-- Open: D1 to D7 in `SPEC.md`.
+- 2026-12-27: D3. Stored reference run by default, live trials behind an access code, plus a daily cap. The course key has a $5 lifetime limit, so strangers must not be able to spend it.
+- 2026-12-27: D4. Download only, no database. Streamlit Community Cloud does not keep files, and no DoD line needs storage.
+- 2026-12-27: D5. Generic roles in `case/generic/` for charge sheets that bring none. DoD1 lets users submit other cases.
+- 2026-12-27: D6. JSON only. One format is easier to validate and to explain.
+- 2026-12-27: D7. No model check of meaning. Shape is checked by code. Meaning stays the reader's job in this version.
+- 2026-12-27: Calls run one at a time, not in parallel. Tests stay deterministic and the progress display stays simple. A trial still finishes in a few minutes.
+- Open: D1 (model per role) and D2 (temperature per role), to be decided from the first live run.

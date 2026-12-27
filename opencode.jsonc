@@ -21,6 +21,10 @@
     { "action": "edit", "resource": "*.env*", "effect": "deny" },
     { "action": "edit", "resource": "*secrets.toml", "effect": "deny" },
 
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "read", "resource": "*.env.*", "effect": "deny" },
+    { "action": "read", "resource": "*secrets.toml", "effect": "deny" },
+
     { "action": "webfetch", "resource": "*", "effect": "ask" }
   ]
 }

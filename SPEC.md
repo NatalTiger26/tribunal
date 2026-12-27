@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.2 · Default case TRB-JS-001 (the Jon Snow case) · Status: draft for checkpoint
+Version 0.3 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -131,7 +131,7 @@ The interface is specified here and judged by me. Building it may go to a design
 
 ### Interaction model
 
-Three actions only: choose or upload a charge sheet, start the trial, download the protocol. No settings, sliders or model pickers in the UI.
+Four actions only: choose or upload a charge sheet, enter the access code for a live trial, start the trial, download the protocol. No settings, sliders or model pickers in the UI.
 
 ### Feedback
 
@@ -205,12 +205,19 @@ Automated checks use the fake client.
 | N1 | Test: no key-like string in tracked files. |
 | Section 7 | Manual check of each flow step and failure path on the deployed app, recorded in the audit trail. |
 
-## 13. Open decisions
+## 13. Decisions
 
-- **D1** Model per role on OpenRouter. Start with an inexpensive model and move up only if it fails the format checks too often on the default case.
+Decided on 2026-12-27:
+
+- **D3** Budget protection. The app shows the stored reference run by default, clearly labeled. Live trials need an access code. A daily cap on live trials applies on top. The cap is kept in memory and resets when the app restarts, so the key's own spending limit stays the hard cap. Reason: the course key has a $5 lifetime limit.
+- **D4** Persistence. Download only. No database.
+- **D5** Generic roles. A charge sheet without advocate profiles or judge questions uses two generic defence profiles, two generic prosecution profiles and generic judge questions from `case/generic/`.
+- **D6** Format. JSON only.
+- **D7** No model check of meaning in this version.
+- **Order of calls.** Calls run one at a time: ADV-D1, ADV-D2, ADV-P1, ADV-P2, then JDG-A, JDG-B, JDG-C. R11 allows parallel calls. Running them one at a time keeps tests deterministic and progress simple to show.
+- **Call limits.** Every live call sets a timeout and a maximum number of output tokens.
+
+Still open, to be decided from the first live run (Turn 06):
+
+- **D1** Model per role.
 - **D2** Temperature per role.
-- **D3** Budget protection for the public app: show a stored run by default and require an access code for live runs, or rely on the daily limit alone.
-- **D4** Persistence. Session 4 places a database in the picture. Streamlit Community Cloud does not keep files between restarts, so storing protocols needs an outside database. Current choice: download only.
-- **D5** Generic roles. How far a non-Jon-Snow charge sheet should be supported, and what the generic advocate profiles and judge questions say. To confirm with the teacher.
-- **D6** Whether the agreed format should also accept the Markdown layout of Asset 01, not only JSON.
-- **D7** Whether to add a model check of meaning, for example whether cited facts support each reason.
