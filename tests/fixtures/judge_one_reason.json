@@ -1,0 +1,18 @@
+{
+  "verdict": "JUSTIFIED",
+  "principle": "Placeholder principle.",
+  "reasons": [
+    {
+      "reason": "Placeholder reason one.",
+      "facts": [
+        "F2",
+        "F3"
+      ]
+    }
+  ],
+  "objection": {
+    "objection": "Placeholder objection.",
+    "answer": "Placeholder answer."
+  },
+  "doubt": "Placeholder doubt."
+}

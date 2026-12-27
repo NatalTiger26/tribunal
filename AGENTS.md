@@ -83,6 +83,7 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 - Turn 01: uv project, tribunal/llm.py with client interface, OpenRouterClient and FakeClient, 6 tests passing.
 - Turn 01b: README with install, configuration, test and run sections.
 - Turn 02: case/trb-js-001.json and tribunal/charge.py with validation. note_to_judges kept as an optional field.
+- Turn 03: tribunal/validate.py with one fixture per failure rule. Fenced JSON is rejected by design.
 
 ## Decisions log
 

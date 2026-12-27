@@ -20,3 +20,4 @@ Each OpenCode run is one turn of the spiral: intent, specification, context, pla
 | 01 | turns/01-scaffold.md | R25, R26, R27, N1, N2 | 4ee5ac7 | this commit | uv run pytest (6 passed), grep for key literals, diff read | Scaffold, model client interface, OpenRouter and fake clients |
 | 01b | turns/01b-readme.md | SPEC 11, DoD6 | f41deb7 | this commit | uv run pytest (6 passed), headings checked, README read | README with install, configuration, test and run sections. Ran on the free model after credit ran out |
 | 02 | turns/02-charge-sheet.md | R1 to R3, R23 | 9961c86 | this commit | uv run pytest (51 passed), table fields compared with Asset 01, agent defaults reviewed and accepted | Charge sheet JSON, loader and validator |
+| 03 | turns/03-output-validator.md | R12 to R14 | c57ea39 | this commit | uv run pytest (78 passed), six deliberate mutations each failing tests, fixture word counts checked, validate.py read | Output validator with fixtures |

@@ -1,0 +1,31 @@
+{
+  "position": "Placeholder position in one sentence.",
+  "points": [
+    {
+      "claim": "Placeholder claim one.",
+      "facts": [
+        "F1",
+        "F2"
+      ]
+    },
+    {
+      "claim": "Placeholder claim two.",
+      "facts": [
+        "F3"
+      ]
+    },
+    {
+      "claim": "Placeholder claim three.",
+      "facts": [
+        "F5",
+        "F6"
+      ]
+    }
+  ],
+  "counterpoint": {
+    "objection": "Placeholder objection.",
+    "answer": "Placeholder answer."
+  },
+  "doubt": "Placeholder doubt.",
+  "closing": "Placeholder closing."
+}

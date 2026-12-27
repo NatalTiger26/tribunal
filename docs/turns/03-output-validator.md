@@ -38,14 +38,32 @@ First give me a plan: files, the requirement each serves, and every assumption y
 
 ## 5. Plan
 
+Plan agent, Claude Sonnet 5.5: tribunal/validate.py with validate_advocate_output and validate_judge_output, each returning (parsed or None, problems). tests/test_validate.py with tests named after requirements. One fixture file per failing case, plus a 120-word boundary case. Standard library only.
+
+Its three questions were answered before approval:
+
+1. Fenced JSON stays strict. Live runs use JSON mode, and stripping a fence would be a repair (R16). If fences cause failures in the live runs, the spec will be revised then.
+2. Extra fields are ignored. The spec has no rule against them.
+3. One fixture file per failing case, so the word counts can be checked by eye.
+
+Its assumptions 1 to 9 were accepted. Model confirmed as Claude Sonnet 5.5 in the status line.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised:
+
+- Files: tribunal/validate.py, tests/test_validate.py (27 tests), tests/fixtures/ (14 files). SPEC.md, docs/ and case/ untouched. No dependencies added.
+- uv run pytest -v: 78 passed.
+- Deliberate-break check: six mutations of validate.py, each restored from a backup. Closing limit 121: 2 failed. Case-insensitive verdict: 3 failed. Parsed output returned despite problems: 16 failed. One reason allowed: 3 failed. Two points allowed: 4 failed. Fact-ID check skipped: 6 failed. One run first reused a stale bytecode cache and was redone with caching off.
+- Spec gaps reported: "one sentence" for position is checked only as non-empty. Fenced JSON fails by design. Word count is len(text.split()). The validator assumes the charge sheet already passed validation, so the pipeline must validate the sheet first (R3).
 
 ## 7. Verification
 
-```
-uv run pytest -v
-```
-
-Read by hand: the validator never edits its input. Count the words in the 121-word fixture myself.
+- Ran uv run pytest in a clean environment: 78 passed.
+- Closing fixtures counted: advocate_closing_120.json has 120 words, advocate_closing_121.json has 121.
+- Read tribunal/validate.py: no verdict string or fact ID is hard-coded. strip() is used only to test for emptiness, never to change a value. Any problem returns None as the parsed output.
+- git status before the commit: only tribunal/validate.py, tests/test_validate.py and tests/fixtures/ were new.
 
 ## 8. Outcome
+
+Done. Carried to Turn 05: the pipeline must validate the charge sheet before calling the output validator. Carried to Turn 06: watch for fenced JSON and multi-sentence positions in the live runs.
