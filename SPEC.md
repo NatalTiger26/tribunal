@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.3 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
+Version 0.4 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -9,6 +9,16 @@ Version 0.3 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 The Tribunal puts a decision someone made before a panel of LLM agents. Four advocates argue it, two for and two against. Three judges rule on it, each alone, each with reasons. The user reads three reasoned verdicts that may conflict, and keeps the final judgment.
 
 The point is that the system does not hand the user one tidy answer to trust. The judges measure different things, so their verdicts are never merged, averaged or counted.
+
+**Main purpose.** Let a person see a hard judgment examined from several sides, and where careful judges disagree, so they judge better rather than accept an answer.
+
+**User.** A student or teacher of the course who reads full arguments and reasons, not only verdicts. They read in English on a laptop and spend several minutes on one protocol.
+
+**Stakeholders.** The user. The course teacher, who grades the work and funds the course key. The builder, who answers for the result. The model providers on OpenRouter, whose models play the participants and can be slow, fail or change.
+
+**Problem statement.** People tend to accept one confident answer to a hard moral question. They rarely see how the answer changes with the principle applied, or where careful judges part ways.
+
+**Two versions.** The Tribunal runs in two versions. In Version 1 one model plays all seven participants. In Version 2 each participant is played by a different model. Everything else is the same, so the two can be compared fairly.
 
 ## 2. Definition of done
 
@@ -22,6 +32,7 @@ From Session 4. Each line must be checkable by someone other than me.
 | DoD4 | The protocol shows the 3 verdicts side by side, never combined. | R18 to R21 |
 | DoD5 | A failed run is shown as a failure, never as a verdict. | R16, R17 |
 | DoD6 | The app is deployed, and the repository is public with its audit trail. | Section 11, `docs/AUDIT.md` |
+| DoD7 | Both versions run in the same app: one model for all 7 participants, and 7 different models, one per participant. | R31 to R34 |
 
 ## 3. Scope
 
@@ -29,6 +40,7 @@ In scope:
 
 - Submitting a charge sheet, with the Jon Snow case preloaded as the default.
 - Four advocates and three judges, run in isolation.
+- Two versions: one model for all seven participants, and seven different models.
 - Validation of the charge sheet and of every agent output.
 - A protocol for each run: everything shown on screen, plus every prompt, response, check and cost behind it.
 - A public deployment with a spending limit.
@@ -74,7 +86,7 @@ These follow the asset pack's "Sequence" rule. They are the core of the project.
 - **R5** Each advocate runs as a separate model call with a fresh conversation. Input: system rules, the advocate's role, the charge sheet, the advocate output format. Nothing else.
 - **R6** All four advocates receive a byte-identical charge sheet.
 - **R7** No advocate sees another advocate's output.
-- **R8** Each judge runs as a separate model call with a fresh conversation. Input: system rules, the judge's role, the charge sheet, all four advocate arguments, the judge output format. Nothing else.
+- **R8** Each judge runs as a separate model call with a fresh conversation. Input: system rules, the judge's role, the charge sheet and its note to the judges when present, all four advocate arguments, the judge output format. Nothing else.
 - **R9** No judge sees another judge's output, in any form, at any time. This includes retries.
 - **R10** All three judges receive the four arguments in the same fixed order: ADV-D1, ADV-D2, ADV-P1, ADV-P2. The protocol records it.
 - **R11** Judges start only after all four advocate outputs pass validation. The four advocates may run in parallel. The three judges may run in parallel.
@@ -98,8 +110,17 @@ A silent default verdict is the worst fault this system could have.
 - **R18** The protocol shows the three judgments side by side, in equal panels, in the order A, B, C. Order never depends on the verdict.
 - **R19** The app shows no tally, majority, score, average or summary sentence across judges, anywhere.
 - **R20** Each judge panel states that the judge applies principles drawn from three books and does not claim to be the thinker.
-- **R21** The protocol of each run records: run ID, timestamp, git commit, a hash of every role and prompt file used, model and temperature per role, every prompt sent, every raw response, every validation result, retries, latency and cost per call.
+- **R21** The protocol of each run records: run ID, version, timestamp, git commit, a hash of every role and prompt file used, the model of each participant, temperature per role, every prompt sent, every raw response, every validation result, retries, latency and cost per call.
 - **R22** The protocol can be downloaded as JSON and as Markdown.
+
+### Two versions (DoD7)
+
+Added on 2026-12-28 from the teacher's updated asset pack.
+
+- **R31** Version 1: one model plays all seven participants.
+- **R32** Version 2: each of the seven participants is played by a different model. The app refuses to start a Version 2 trial, before any model call, unless the seven configured model IDs are all distinct.
+- **R33** Everything else is identical in both versions: charge sheet, roles, prompts, sequence, output formats, validation, retries, failure handling, temperature per role, protocol and display. Only the mapping from participant to model differs.
+- **R34** The user chooses the version before a trial. The protocol records the version and each participant's model. Both versions live in one repository and one deployed app. Results of the two versions are never combined.
 
 ### Roles and prompts
 
@@ -112,10 +133,11 @@ The interface is specified here and judged by me. Building it may go to a design
 
 ### User flow, including paths that go wrong
 
-1. The user lands on the start screen. The Jon Snow charge sheet is shown, ready to try.
+1. The user lands on the start screen. The Jon Snow charge sheet is shown, ready to try. The stored reference runs of both versions are shown in two tabs.
 2. The user either keeps it or uploads another charge sheet.
    - Invalid upload: the screen lists each problem in plain words. No trial starts.
-3. The user starts the trial.
+3. The user chooses Version 1 or Version 2 and starts the trial.
+   - Version 2 without seven distinct models configured: the screen says so. No trial starts.
    - Spending limit reached: the screen says live trials are paused and why. No trial starts.
 4. Advocates run. Each advocate panel shows its own state: waiting, running, done or failed.
    - An advocate fails: the run stops. The screen says which advocate failed, why, and that no judge ruled.
@@ -125,25 +147,25 @@ The interface is specified here and judged by me. Building it may go to a design
 
 ### Information hierarchy
 
-1. First: the question being judged and the three judge panels.
+1. First: the version and its models, the question being judged, and the three judge panels.
 2. Next: the four advocate arguments, grouped by side.
 3. Last, on request: prompts, raw responses, checks, costs, the download.
 
 ### Interaction model
 
-Four actions only: choose or upload a charge sheet, enter the access code for a live trial, start the trial, download the protocol. No settings, sliders or model pickers in the UI.
+Five actions only: choose or upload a charge sheet, choose the version, enter the access code for a live trial, start the trial, download the protocol. No settings, sliders or model pickers in the UI.
 
 ### Feedback
 
 - Slow: every running panel shows that it is running. Within about 20 seconds of starting, the screen says roughly how long a trial takes.
 - Failed: as in R16 and R17. Failure looks like failure.
 - Empty: before a trial, the judge area says no trial has run yet. It shows no placeholder verdict.
-- A stored run (D3) is labeled as stored, with its date, so it is never mistaken for a live result.
+- A stored run (D3) is labeled as stored, with its date, so it is never mistaken for a live result. Each version has its own stored run in its own tab.
 
 ## 8. LLM provider and models
 
 - **R25** All model calls go through one client interface: a list of messages in, text and usage out.
-- **R26** The real client calls OpenRouter's OpenAI-compatible API. API key, model per role and temperature come from environment variables or Streamlit secrets. None appear in the repository.
+- **R26** The real client calls OpenRouter's OpenAI-compatible API. API key, the Version 1 model, the seven Version 2 models and the temperature per role come from environment variables or Streamlit secrets. None appear in the repository.
 - **R27** A fake client exists for tests. It returns canned responses and records every call.
 
 ## 9. Budget and cost
@@ -202,6 +224,8 @@ Automated checks use the fake client.
 | R21, R22 | Test: the protocol holds every prompt and response. Both exports open and parse. |
 | R23 | Test: no sentence from `case/` appears in any `.py` file. |
 | R29 | Test: a fake reporting high cost stops the run at the ceiling. |
+| R24 | Test: a charge sheet whose text tells the model to ignore its instructions stays inside the data markers, and the outputs are still validated. |
+| R31 to R34 | Tests: in Version 1 every call goes to the same model. In Version 2 each participant goes to its own model. A Version 2 configuration with a repeated model is refused before any call. With the same canned outputs, both versions send identical messages. The protocol records the version and each participant's model. |
 | N1 | Test: no key-like string in tracked files. |
 | Section 7 | Manual check of each flow step and failure path on the deployed app, recorded in the audit trail. |
 
@@ -217,7 +241,37 @@ Decided on 2026-12-27:
 - **Order of calls.** Calls run one at a time: ADV-D1, ADV-D2, ADV-P1, ADV-P2, then JDG-A, JDG-B, JDG-C. R11 allows parallel calls. Running them one at a time keeps tests deterministic and progress simple to show.
 - **Call limits.** Every live call sets a timeout and a maximum number of output tokens.
 
-Still open, to be decided from the first live run (Turn 06):
+Decided on 2026-12-28:
 
-- **D1** Model per role.
+- **Version 2 models.** Seven models from different providers where possible. Different model families disagree more usefully than runs of one model, which share its blind spots (Session 8).
+
+Still open, to be decided from the first live runs (Turn 06):
+
+- **D1** The Version 1 model and the seven Version 2 models.
 - **D2** Temperature per role.
+
+## 14. Known pitfalls
+
+What a colleague would warn about. Shape faults are caught by code. Content faults are caught by a reader, in the review of each live run.
+
+| Pitfall | Caught by |
+|---|---|
+| Prose instead of the required fields | Code: JSON format and the validator (R12 to R14) |
+| One judge sees another judge's ruling | Code: isolation tests (R9) |
+| A failed call shown as a verdict | Code: failure tests (R16, R17) |
+| Instructions written into a charge sheet | Code: data markers, output validation, no action taken on any verdict (R24) |
+| A guess presented as an agreed fact | Reader: evidence rules in every prompt, checked in the run review |
+| Drawing on the novels or on later seasons' commentary | Reader: evidence rules, run review |
+| Hindsight: reasoning from what happened after the killing | Reader: the charge sheet's question, run review |
+| A judge treating an advocate's claim as fact | Reader: run review |
+| A boilerplate doubt that names no specific assumption | Reader: run review |
+| Arguing whether Daenerys was good or evil | Prompt: the note to the judges in every judge prompt, run review |
+| Tests that confirm the code instead of the specification | Process: tests named after requirements, each new kind of test seen failing once |
+
+## 15. Revisions
+
+The specification is a hypothesis. Each revision records what changed it.
+
+- 0.2, 21 Dec: definition of done and requirements from Sessions 1 to 4.
+- 0.3, 27 Dec: decisions D3 to D7 for the course key's $5 limit. Access code added to the interaction model.
+- 0.4, 28 Dec: two versions (R31 to R34) from the teacher's updated asset pack. Purpose, user, stakeholders, problem statement and known pitfalls from Sessions 5 to 9. The note to the judges reaches every judge.

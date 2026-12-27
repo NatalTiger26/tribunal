@@ -26,7 +26,7 @@ Read AGENTS.md, README.md, SPEC.md sections 2, 11 and 13, and docs/AUDIT.md.
 Turn 09: final README. Requirement: SPEC section 11, DoD6. Edit README.md only.
 
 1. Put the live app address <LIVE URL> near the top.
-2. Add "Using the app": the stored reference run, that live trials need an access code available from the author, and how to upload a charge sheet, with case/trb-js-001.json as the example of the format.
+2. Add "Using the app": the two versions (one model for all seven participants, or seven different models) and how to choose one, the stored reference run of each version, that live trials need an access code available from the author, and how to upload a charge sheet, with case/trb-js-001.json as the example of the format.
 3. Update "Running the app" for local use: copy secrets.example.toml to .streamlit/secrets.toml, fill it in, then uv run streamlit run app.py. Every command in a fenced bash block.
 4. Add "Checking the definition of done": a table with each DoD line from SPEC section 2, where it is implemented, and the test or manual check that proves it. Name real test files.
 5. Update "Project structure" and "Status" to the final state. Run uv run pytest and state the real count.
@@ -39,7 +39,7 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
 
 ## Manual close-out after the agent finishes (I do these)
 
-1. SPEC.md: version 1.0, status final. Section 13 lists D1 and D2 as decided.
+1. SPEC.md: version 1.0, status final. Section 13 lists D1 and D2 as decided. Section 15 has a line for 1.0 that names what the live runs changed.
 2. AGENTS.md: "Current state" lists every turn. The decisions log is complete.
 3. docs/AUDIT.md: one row per turn, with every prompt and result commit hash.
 4. `uv run pytest -v`, all pass.

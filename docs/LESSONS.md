@@ -1,0 +1,9 @@
+# Lessons learned
+
+Corrections made once, so they are not made again. Each line is a rule and the turn that taught it. Read this before planning. A rule that holds across several turns can move into AGENTS.md.
+
+- Answer every open question in a plan before approving it. Unanswered questions become silent defaults (Turn 02).
+- Check the model name in the status line before every turn. OpenCode falls back to a free model when credit runs out (Turn 01b).
+- A key-detection pattern must match the real key format, `sk-or-v1-` with its hyphens, and its test must not flag itself (Turn 01 plan review).
+- A test that has never been seen failing proves nothing. Break the code on purpose once, watch the test fail, then restore it (Session 7, Turn 02 open item).
+- Never paste a key into OpenCode or a chat. Keys go only into `.streamlit/secrets.toml` or the deployment's secrets settings (23 Dec).

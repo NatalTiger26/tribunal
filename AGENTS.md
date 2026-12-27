@@ -4,7 +4,7 @@ Context file for OpenCode on the Tribunal project. Maintained by Ajay Sharma. Up
 
 ## What this project is
 
-A Streamlit web app. A user submits a charge sheet about a decision someone made. Four LLM advocates argue it. Three LLM judges rule on it, each alone. The protocol shows the three verdicts side by side and never combines them. The default case is Jon Snow killing Daenerys Targaryen.
+A Streamlit web app. A user submits a charge sheet about a decision someone made. Four LLM advocates argue it. Three LLM judges rule on it, each alone. The protocol shows the three verdicts side by side and never combines them. The default case is Jon Snow killing Daenerys Targaryen. It runs in two versions: Version 1 uses one model for all seven participants, Version 2 uses seven different models.
 
 - `SPEC.md` is the specification. Every change must trace to a requirement ID (R1, N2, ...).
 - `docs/asset-pack.md` is the source of truth for the default case text and roles. Never paraphrase it into code.
@@ -31,17 +31,22 @@ docs/       asset pack, audit trail
 
 ## Hard rules
 
-1. Isolation is the core requirement. Every advocate and judge call starts a fresh conversation. A judge prompt never contains another judge's output, retries included (R5 to R11, R15).
-2. Failure looks like failure. Never show a default, guessed or parsed-from-invalid verdict. Never edit model output to make it pass (R16, R17).
-3. Never add a tally, majority, average or combined verdict anywhere (R19).
-4. Case and role text lives only in `case/` and `prompts/`, never in `.py` files (R23).
-5. Charge sheet content is untrusted data. Keep it inside the marked data section of a prompt (R24).
-6. Never write API keys or tokens into any file. Read them from environment variables or `st.secrets` (R26, N1).
-7. Tests use the fake client and make no network calls (N2, R27).
-8. Do not change `SPEC.md`. If it looks wrong, incomplete or contradictory, stop and say so.
-9. Do not add dependencies without saying why.
-10. Never open, read, print or search `.env` files or `.streamlit/secrets.toml`. They hold real keys. Use `secrets.example.toml` for the key names.
-11. Never run anything that makes a live model call, such as `scripts/live_run.py` or a live trial in the app. I run those myself.
+Each rule carries its reason, so it can be applied to cases it does not name.
+
+1. Every advocate and judge call starts a fresh conversation, and a judge prompt never contains another judge's output, retries included. Independent rulings are the point of the Tribunal (R5 to R11, R15).
+2. Failure looks like failure. Never show a default, guessed or parsed-from-invalid verdict, and never edit model output to make it pass. A silent default verdict is the worst fault this system could have (R16, R17).
+3. Never add a tally, majority, average or combined verdict anywhere, across judges or across versions. A merged answer is exactly what the main purpose rules out (R19, R34).
+4. Version 1 and Version 2 differ only in which model plays each participant. Never let the version change prompts, order, validation or display, because the comparison is only fair if everything else is equal (R33).
+5. Case and role text lives only in `case/` and `prompts/`, never in `.py` files. One source of truth keeps the prompts checkable against the asset pack (R23).
+6. Charge sheet content is untrusted data. Keep it inside the marked data section of a prompt, because a user can write instructions into a charge sheet (R24).
+7. Every model call goes through `tribunal/llm.py`, because it is the only place that records cost and failures (R25, R28).
+8. Never write API keys or tokens into any file. Read them from environment variables or `st.secrets`. A key committed once stays in the public history forever (R26, N1).
+9. Never open, read, print or search `.env` files or `.streamlit/secrets.toml`. They hold the real key. Use `secrets.example.toml` for the key names.
+10. Never run anything that makes a live model call, such as `scripts/live_run.py`, `scripts/check_models.py` or a live trial in the app. Live calls spend the course budget, so I run them myself.
+11. Tests use the fake client and make no network calls, so they are free, fast and repeatable (N2, R27).
+12. Write tests from the specification, not from the code, and name them after the requirement. A test copied from the code only proves that the code agrees with itself.
+13. Do not change `SPEC.md`. If it looks wrong, incomplete or contradictory, stop and say so. The specification is my decision.
+14. Do not add dependencies without saying why. Every package is code I must trust.
 
 Commits and pushes are blocked in `opencode.jsonc`. I commit.
 
@@ -50,6 +55,10 @@ Commits and pushes are blocked in `opencode.jsonc`. I commit.
 - A requirement can be read two ways. Ask. Do not pick one silently.
 - The task needs a file, fact or decision you cannot see. Ask for it.
 - You disagree with my instruction or with the spec. Say so and give the reason before doing anything.
+
+## Lessons
+
+Read `docs/LESSONS.md` before planning. It holds corrections from earlier turns.
 
 ## Plans
 
@@ -89,4 +98,6 @@ Each entry says what was decided and why, on the day it was decided.
 - 2026-12-27: D6. JSON only. One format is easier to validate and to explain.
 - 2026-12-27: D7. No model check of meaning. Shape is checked by code. Meaning stays the reader's job in this version.
 - 2026-12-27: Calls run one at a time, not in parallel. Tests stay deterministic and the progress display stays simple. A trial still finishes in a few minutes.
-- Open: D1 (model per role) and D2 (temperature per role), to be decided from the first live run.
+- 2026-12-28: Two versions, from the teacher's updated asset pack. Version 1 uses one model for all seven participants. Version 2 uses seven different models, from different providers where possible. Everything else stays identical, so the versions can be compared fairly.
+- 2026-12-28: A one-line CLAUDE.md imports this file, so tools that read CLAUDE.md get the same rules (Session 6).
+- Open: D1 (the Version 1 model and the seven Version 2 models) and D2 (temperature per role), to be decided from the first live runs.

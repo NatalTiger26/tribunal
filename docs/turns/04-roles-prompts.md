@@ -8,7 +8,7 @@ Turn the asset pack's roles into versioned files and build every prompt from the
 
 ## 2. Specification
 
-R4, R5, R6, R8, R10, R23, R24. Decision D5. Serves DoD1 and DoD2.
+R4, R5, R6, R8, R10, R23, R24. Decision D5. Serves DoD1 and DoD2. Both versions use the same prompts (R33), so nothing here depends on the version.
 
 ## 3. Context
 
@@ -18,6 +18,9 @@ R4, R5, R6, R8, R10, R23, R24. Decision D5. Serves DoD1 and DoD2.
 - Case and role text must be copied exactly from `docs/asset-pack.md`. The Markdown has `> ` quote prefixes, `**` bold markers and wrapped lines, so comparisons strip those.
 - Advocate output is passed to judges as parsed JSON, serialised with sorted keys, never edited.
 - The pipeline does not exist yet. This turn only builds messages.
+- `note_to_judges` in the charge sheet must reach every judge. Without it a lone judge drifts into whether Daenerys was good or evil (Session 5).
+- Rules at the start and end of a prompt are followed more reliably than rules in the middle (Session 6). The output format goes first and again last.
+- A pre-commit hook makes the tests and the key check run before every commit, without relying on memory (Sessions 6 and 7).
 
 ## 4. Prompt
 
@@ -39,16 +42,18 @@ Turn 04: role files and prompt builder. Requirements: R4, R5, R6, R8, R10, R23, 
    - judge_questions.json: three to five questions per judge that fit any charge sheet and match that judge's main focus.
 4. tribunal/roles.py:
    - resolve_roles(sheet): the four advocate profiles and the judge questions, taken from the sheet when present and from case/generic/ otherwise (R4). It reports which source was used.
-   - build_advocate_messages(sheet, slot_id): exactly two messages. System: system rules, data rule, the advocate profile, the advocate format. User: the charge sheet inside data markers. Nothing else (R5).
-   - build_judge_messages(sheet, judge_id, arguments): exactly two messages. System: system rules, data rule, the judge's general part, its questions, the judge format. User: the charge sheet, then the four arguments in the fixed order ADV-D1, ADV-D2, ADV-P1, ADV-P2, each in its own data markers. arguments maps slot ID to the parsed advocate output, serialised as JSON with sorted keys and otherwise unchanged (R8, R10).
+   - build_advocate_messages(sheet, slot_id): exactly two messages. System: the advocate format first, then system rules, data rule, the advocate profile, and the advocate format again at the end. User: the charge sheet inside data markers. Nothing else (R5).
+   - build_judge_messages(sheet, judge_id, arguments): exactly two messages. System: the judge format first, then system rules, data rule, the judge's general part, its questions, the charge sheet's note to the judges when present, and the judge format again at the end. User: the charge sheet, then the four arguments in the fixed order ADV-D1, ADV-D2, ADV-P1, ADV-P2, each in its own data markers. arguments maps slot ID to the parsed advocate output, serialised as JSON with sorted keys and otherwise unchanged (R8, R10).
    - The charge sheet is rendered the same way every time, so all four advocates get a byte-identical section (R6).
    - list_prompt_files(): every file in prompts/ and case/ that the builders read, for hashing later.
 5. tribunal/charge.py: refuse a submission over 50,000 characters with a plain message, before anything else (R24).
+6. scripts/pre-commit: a git pre-commit hook script. It refuses the commit if the staged diff contains sk- followed by 20 or more letters, digits, hyphens or underscores, and it runs uv run pytest -q and refuses the commit if a test fails. Do not install it into .git. I install it.
 
 Tests, with no network:
 - every advocate and judge message list has exactly one system and one user message,
 - the charge sheet section is byte-identical in all four advocate prompts,
 - each judge prompt holds exactly the four arguments, in the fixed order, and no other participant output,
+- every judge prompt contains the note to the judges when the sheet has one, and the output format appears both first and last in every system message,
 - the charge sheet and the arguments appear only between data markers,
 - a sheet without advocates or judge questions uses the generic files, and resolve_roles says so,
 - every copied profile field, question, judge general part and system rule appears in docs/asset-pack.md, comparing with whitespace collapsed and "> " and "**" removed,
@@ -78,5 +83,9 @@ By hand:
 - Run the print command the agent gave. Read the ADV-D1 and JDG-A prompts in full. Check that the charge sheet sits inside data markers and that the JDG-A prompt contains no judge output.
 - Compare Jon Snow's "Must admit" and "Must not" in `case/trb-js-001.json` with Asset 02, word by word.
 - Read `case/generic/advocates.json`. No names or facts from Game of Thrones.
+- Install the hook: `chmod +x scripts/pre-commit && ln -sf ../../scripts/pre-commit .git/hooks/pre-commit`
+- See the R23 test fail once, then restore (Session 7: a test never seen failing proves nothing):
+  `uv run python -c "import json;f=json.load(open('case/trb-js-001.json'))['facts'][0]['text'];open('tribunal/_probe.py','w').write('X = '+repr(f)+'\n')"`
+  then `uv run pytest -q` must show the R23 test failing, then `rm tribunal/_probe.py` and `uv run pytest -q` passes again.
 
 ## 8. Outcome
