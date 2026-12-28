@@ -1,6 +1,6 @@
 # Turn 07: Streamlit interface for both versions
 
-Date:
+Date: 2026-12-28
 
 ## 1. Intent
 
@@ -36,7 +36,7 @@ Turn 07: the Streamlit interface. Requirements: R17 to R22, R30, R32 to R34, SPE
    - Start: the question and the charge sheet. Two tabs, "Version 1: one model" and "Version 2: seven models". Each tab shows the newest stored run of that version from runs/reference/, labeled "Stored run from <date>. Not a live result."
    - Charge sheet: keep the default case or upload a JSON file. An invalid upload lists every problem in plain words and starts nothing.
    - Live trial: the user picks the version. It needs the access code. Without the right code the start button is disabled and the screen says why. If check_version reports problems for the chosen version, the screen lists them and starts nothing (R32). A daily cap of DAILY_LIVE_RUNS live trials, counted in a st.cache_resource store, pauses live trials with a message (R30). If a setting is missing from the environment, also look in st.secrets.
-   - While running: every participant panel shows its model and waiting, running, done or failed, updated from on_event. At the start the screen says a trial takes a few minutes.
+   - While running: every participant panel shows its model and waiting, running, done or failed, updated from on_event. At the start the screen says a trial on free models takes about 10 to 20 minutes. A participant waiting for a busy provider shows as waiting.
    - Results: the version at the top, then three equal columns for the judges, A, B, C. Advocates below, grouped by side. Prompts and raw text in expanders. Download buttons for the protocol as JSON and as Markdown (R22).
    - With no stored run and no trial yet, the judge area says no trial has run yet. No placeholder verdict.
 4. Tests, with no network:
