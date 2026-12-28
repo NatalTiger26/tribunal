@@ -90,6 +90,21 @@ Version 1, 2152 run on the paid model: NOT JUSTIFIED from all three judges. JDG-
 
 What the runs show: JDG-A said NOT JUSTIFIED in every run. JDG-B said JUSTIFIED in three runs and NOT JUSTIFIED in this one, on the same model with temperature 0.3, so its verdict varies from run to run. One run per version cannot separate the effect of the model from that run-to-run variation, so the difference between Version 1 and Version 2 is shown, not explained. JDG-B treating an open question as settled appeared on two models, in both directions, which points to the role rather than the model.
 
+Deployment, 28 Dec 2026. Streamlit Community Cloud, repository NatalTiger26/tribunal, branch main, app.py, Python 3.12, secrets pasted from my local secrets file. The build installed from uv.lock without errors. At my request Claude ran the checks in the Claude desktop browser pane. I typed the access code myself.
+
+| Check on the live app | Result |
+|---|---|
+| Both tabs | Pass. Version 1: stored run from 16:22 UTC, completed, $0.0069, nemotron-3.5-lightning. Version 2: stored run from 15:49 UTC, completed, $0.0077, seven different models, verdicts NOT JUSTIFIED, JUSTIFIED, JUSTIFIED |
+| Judge layout | Pass. Three equal columns, A, B, C. None of majority, tally, overall, combined, average or summary on the page |
+| Downloads | Pass. JSON (parses: version 1, 7 participants, completed) and Markdown, both with the right type and file name |
+| Bad upload | Pass. 12 problems listed, start disabled |
+| Wrong code | Pass. A wrong value containing "é" keeps start disabled with the wrong-code message and no error, so the Turn 07 fix holds on the cloud |
+| Live trial | Pass. Version 2, completed, 7 of 7, about 4 minutes, $0.0060. Verdicts NOT JUSTIFIED, JUSTIFIED, JUSTIFIED. Panels moved from not started to running to done |
+
+Found on the live app: the screen still says "A trial on free models takes about 10 to 20 minutes." That is no longer true. Fixed in Turn 09.
+
 ## 8. Outcome
 
-Live address:
+Live address: https://tribunal-trb-js-001.streamlit.app/
+
+The app is deployed and every flow works on the live address. The cloud installed from uv.lock as planned. Moving to paid models on a key with a $2 limit turned trials from 10 to 30 minutes with frequent failures into complete runs of a few minutes for under a cent each. Total key usage by the end of the turn: under $0.02.
