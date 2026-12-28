@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.5 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
+Version 0.6 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -167,6 +167,7 @@ Five actions only: choose or upload a charge sheet, choose the version, enter th
 - **R25** All model calls go through one client interface: a list of messages in, text and usage out.
 - **R26** The real client calls OpenRouter's OpenAI-compatible API. API key, the Version 1 model, the seven Version 2 models and the temperature per role come from environment variables or Streamlit secrets. None appear in the repository.
 - **R27** A fake client exists for tests. It returns canned responses and records every call.
+- **R35** Every call sends the same reasoning effort, read from settings, default low, in both versions. Reasoning tokens count against max_tokens, so max_tokens leaves room for reasoning and the answer. A reply that ran out of tokens before answering is a failed attempt with that reason.
 
 ## 9. Budget and cost
 
@@ -276,3 +277,4 @@ The specification is a hypothesis. Each revision records what changed it.
 - 0.3, 27 Dec: decisions D3 to D7 for the course key's $5 limit. Access code added to the interaction model.
 - 0.4, 28 Dec: two versions (R31 to R34) from the teacher's updated asset pack. Purpose, user, stakeholders, problem statement and known pitfalls from Sessions 5 to 9. The note to the judges reaches every judge.
 - 0.5, 28 Dec, after the Turn 05 review: allowed verdicts restricted to short labels, because a free-text verdict reached the model outside the data markers on a retry (R1, R24). Model IDs compared without spaces or case (R32). N3 restated, because a ceiling checked before each call can be exceeded by one call.
+- 0.6, 28 Dec, after the Turn 06 model probe: R35. All seven chosen models are reasoning models, and five returned empty replies because their reasoning used the whole token budget.
