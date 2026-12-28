@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.4 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
+Version 0.5 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -74,7 +74,7 @@ Judge profiles have a general part (main focus, the three books, what matters mo
 
 ### Charge sheet (DoD1)
 
-- **R1** The agreed format is the structure of Asset 01 in the asset pack. Required fields: case ID, source, defendant, subject of the act, what happened, question, allowed verdicts (exactly two strings), type of judgment, agreed facts (at least one), open questions, rules for using evidence, and what is not allowed as evidence.
+- **R1** The agreed format is the structure of Asset 01 in the asset pack. Required fields: case ID, source, defendant, subject of the act, what happened, question, allowed verdicts (exactly two short labels, each at most 30 characters of capital letters, digits, spaces and hyphens), type of judgment, agreed facts (at least one), open questions, rules for using evidence, and what is not allowed as evidence.
 - **R2** A submission is a JSON file with those fields. It may also carry four advocate profiles and the case part of each judge profile. The app ships the Jon Snow case as a file in this format and preloads it.
 - **R3** The app validates a submission before any model call. An invalid submission produces a list of the exact problems and no run.
 - **R4** If a submission has no advocate profiles or no judge questions, the app uses generic ones from `case/generic/`. See D5.
@@ -118,7 +118,7 @@ A silent default verdict is the worst fault this system could have.
 Added on 2026-12-28 from the teacher's updated asset pack.
 
 - **R31** Version 1: one model plays all seven participants.
-- **R32** Version 2: each of the seven participants is played by a different model. The app refuses to start a Version 2 trial, before any model call, unless the seven configured model IDs are all distinct.
+- **R32** Version 2: each of the seven participants is played by a different model. The app refuses to start a Version 2 trial, before any model call, unless the seven configured model IDs are all distinct. Model IDs with leading or trailing spaces are refused, and IDs are compared without regard to case.
 - **R33** Everything else is identical in both versions: charge sheet, roles, prompts, sequence, output formats, validation, retries, failure handling, temperature per role, protocol and display. Only the mapping from participant to model differs.
 - **R34** The user chooses the version before a trial. The protocol records the version and each participant's model. Both versions live in one repository and one deployed app. Results of the two versions are never combined.
 
@@ -197,7 +197,7 @@ Non-functional requirements, with the ISO/IEC 25010 quality each protects:
 
 - **N1** Secrets never enter git. `.env` and `.streamlit/secrets.toml` are ignored. (Security)
 - **N2** Tests make no network calls. (Maintainability)
-- **N3** No single run can spend more than the per-run ceiling. (Performance efficiency, Safety)
+- **N3** A run stops before any further call once it reaches the per-run ceiling. It can exceed the ceiling by at most one call, and max_tokens bounds that call. (Performance efficiency, Safety)
 - **N4** A trial finishes within a few minutes, with progress shown throughout. (Interaction capability)
 
 ## 11. Deployment and documentation
@@ -275,3 +275,4 @@ The specification is a hypothesis. Each revision records what changed it.
 - 0.2, 21 Dec: definition of done and requirements from Sessions 1 to 4.
 - 0.3, 27 Dec: decisions D3 to D7 for the course key's $5 limit. Access code added to the interaction model.
 - 0.4, 28 Dec: two versions (R31 to R34) from the teacher's updated asset pack. Purpose, user, stakeholders, problem statement and known pitfalls from Sessions 5 to 9. The note to the judges reaches every judge.
+- 0.5, 28 Dec, after the Turn 05 review: allowed verdicts restricted to short labels, because a free-text verdict reached the model outside the data markers on a retry (R1, R24). Model IDs compared without spaces or case (R32). N3 restated, because a ceiling checked before each call can be exceeded by one call.

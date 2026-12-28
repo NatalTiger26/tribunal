@@ -67,7 +67,7 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
    - Is the doubt specific?
    - Does it stay off whether Daenerys was good or evil?
 6. Each "no" is a finding. Add it to SPEC section 14 if it is new, and add a line to SPEC section 15. If a finding needs a prompt change, write it down as Turn 06b and run it before Turn 07.
-7. Record D1 (the Version 1 model and the seven Version 2 models) and D2 (temperatures), with the reason, in SPEC section 13 and in the AGENTS.md decisions log. Bump SPEC to 0.5.
+7. Record D1 (the Version 1 model and the seven Version 2 models) and D2 (temperatures), with the reason, in SPEC section 13 and in the AGENTS.md decisions log. Bump SPEC to 0.6.
 
 ## 5. Plan
 
