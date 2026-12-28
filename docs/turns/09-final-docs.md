@@ -53,8 +53,29 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
 
 ## 5. Plan
 
+Plan agent, DeepSeek V4.1 Flash 1214 Free: change only LIVE_TRIAL_TIME_NOTE in app.py, update its test first and watch it fail, then rewrite README.md with the sections the prompt lists. Four assumptions: the live address serves the final push, the test count stays 336, "about one page" in SPEC section 11 means concise rather than a strict limit, and every cited path must be checked. Approved with one addition: a note that Streamlit Community Cloud puts an unused app to sleep and how to wake it.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised:
+
+- Changed: app.py (LIVE_TRIAL_TIME_NOTE only), tests/test_app.py (the assertion for the new text), README.md.
+- The updated test failed against the old text, then passed after the change.
+- All 19 linked paths and all 11 named tests in the README exist. No semicolons, em dashes or emoji. The old "10 to 20 minutes" text remains only in the SPEC revision log.
+- uv run pytest: 336 passed.
 
 ## 7. Verification
 
+```
+uv run pytest -v
+```
+
+Checked again on a clean environment: 336 passed. The README's links, test names, model names and live address were read against the repository and SPEC D1. The diff of app.py is the one line.
+
+Live app after the push: see the close-out below.
+
 ## 8. Outcome
+
+The README lets a reader find the live app, use both versions, run it locally, and trace each DoD line to its code and its proof. The screen now gives the real trial time. SPEC is at 1.0, final.
+
+Close-out, 29 Dec 2026: SPEC 1.0 with a revision line naming what the live runs changed. AGENTS.md current state lists every turn and the decisions log is complete. docs/AUDIT.md has one row per turn.

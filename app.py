@@ -13,7 +13,7 @@ from tribunal.pipeline import make_client_for, run_trial
 from tribunal.settings import PARTICIPANT_IDS, Settings, load_settings
 
 DEFAULT_SHEET_PATH = view.REPO_ROOT / "case" / "trb-js-001.json"
-LIVE_TRIAL_TIME_NOTE = "A trial on free models takes about 10 to 20 minutes."
+LIVE_TRIAL_TIME_NOTE = "A trial usually takes a few minutes, and up to about 20 minutes when a provider is busy."
 KEEP_PAGE_OPEN_NOTE = (
     "Keep this page open and do not change anything on it until the trial finishes. "
     "Changing an input stops the trial."

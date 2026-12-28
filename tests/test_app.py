@@ -263,7 +263,10 @@ def test_live_progress_shows_not_started_until_an_event_distinguishes_waiting(
     assert "State: **waiting**" in text
     assert text.count("State: **not started**") == 6
     assert text.count("State: **waiting**") == 1
-    assert "A trial on free models takes about 10 to 20 minutes." in text
+    assert (
+        "A trial usually takes a few minutes, and up to about 20 minutes when a provider is busy."
+        in text
+    )
     assert (
         "Keep this page open and do not change anything on it until the trial finishes. "
         "Changing an input stops the trial."

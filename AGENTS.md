@@ -91,7 +91,8 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 - Turn 06b: reasoning effort on every call, max_tokens 4000, finish_reason recorded. The course key is spent, so the app uses free models.
 - Turn 06c: rate-limit errors waited out and retried (R36). Version 1 reference run stored. Failed runs kept in runs/failed/.
 - Turn 07: Streamlit interface in app.py over a pure tribunal/view.py. Both versions' stored runs, live trial behind the access code, daily cap, costs, downloads. Version 2 reference run is partial.
-- Turn 08: deployment checks and tests. Models moved to paid (D1 revised). Complete Version 2 reference run stored.
+- Turn 08: deployment checks and tests. Models moved to paid (D1 revised). Complete reference runs for both versions. Live at https://tribunal-trb-js-001.streamlit.app/.
+- Turn 09: final README and trial time text. SPEC 1.0. Project complete.
 
 ## Decisions log
 

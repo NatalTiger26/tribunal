@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.10 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
+Version 1.0 · Default case TRB-JS-001 (the Jon Snow case) · Status: final
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -286,3 +286,4 @@ The specification is a hypothesis. Each revision records what changed it.
 - 0.8, 28 Dec, after the live runs: D1 and D2 decided. Two reader pitfalls added from the review of the Version 1 judgments. N4 revised, because a trial on free models takes about 10 to 20 minutes.
 - 0.9, 28 Dec, after the Turn 07 live trials: D2 revised to max_tokens 16000, because nemotron as a judge and flint as an advocate used the whole 8000.
 - 0.10, 28 Dec, before deployment: D1 revised to paid models on the author's key with a $2 limit, after none of eight Version 2 runs on free models completed. The first complete Version 2 run took under 5 minutes and cost $0.0077. N4 revised.
+- 1.0, 29 Dec, final. What the live runs changed, in order: R35 (reasoning effort) after reasoning models spent their whole budget thinking, R36 (rate-limit retries) after free providers answered 429, max_tokens raised from 4000 to 16000 (D2), and the move from free to paid models (D1) after no Version 2 run on free models completed. N4 now describes trials of a few minutes. Deployed at https://tribunal-trb-js-001.streamlit.app/.
