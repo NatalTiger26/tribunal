@@ -1,6 +1,6 @@
 # Turn 06: settings, live-run tooling and the reference runs
 
-Date:
+Date: 2026-12-28
 
 ## 1. Intent
 
