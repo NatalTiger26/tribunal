@@ -73,11 +73,21 @@ class OpenRouterClient:
 
     Reads the API key from the environment variable OPENROUTER_API_KEY and
     fails with a clear error before any request if it is missing.
+
+    timeout (seconds) and max_tokens are passed to every call when set. The SDK
+    never retries on its own (max_retries=0), so every billed call is one the
+    pipeline made and recorded (R15, R28, R29).
     """
 
     BASE_URL = "https://openrouter.ai/api/v1"
 
-    def __init__(self, model: str, temperature: float) -> None:
+    def __init__(
+        self,
+        model: str,
+        temperature: float,
+        timeout: float | None = None,
+        max_tokens: int | None = None,
+    ) -> None:
         api_key = os.environ.get("OPENROUTER_API_KEY")
         if not api_key:
             raise RuntimeError(
@@ -86,13 +96,21 @@ class OpenRouterClient:
             )
         self.model = model
         self.temperature = temperature
-        self._client = OpenAI(base_url=self.BASE_URL, api_key=api_key)
+        self.timeout = timeout
+        self.max_tokens = max_tokens
+        self._client = OpenAI(base_url=self.BASE_URL, api_key=api_key, max_retries=0)
 
     def complete(self, messages: list[Message]) -> CompletionResult:
+        options: dict[str, object] = {}
+        if self.timeout is not None:
+            options["timeout"] = self.timeout
+        if self.max_tokens is not None:
+            options["max_tokens"] = self.max_tokens
         response = self._client.chat.completions.create(
             model=self.model,
             messages=messages,
             temperature=self.temperature,
+            **options,
         )
         text = response.choices[0].message.content or ""
         return CompletionResult(text=text, usage=_usage_from_response(response))
@@ -103,18 +121,33 @@ class FakeClient:
 
     Raises a clear error when the canned responses run out, so a test that
     expects more calls than responses fails fast instead of silently reusing.
+
+    usages gives one Usage per response, so a test can report cost. raise_on
+    maps a 0-based call number to the exception that call raises. Such a call is
+    recorded, and it does not use up a canned response or its usage.
     """
 
-    def __init__(self, responses: list[str]) -> None:
+    def __init__(
+        self,
+        responses: list[str],
+        usages: list[Usage] | None = None,
+        raise_on: dict[int, BaseException] | None = None,
+    ) -> None:
+        if usages is not None and len(usages) != len(responses):
+            raise ValueError("FakeClient needs one Usage for each canned response.")
         self._responses = list(responses)
+        self._usages = list(usages) if usages is not None else None
+        self._raise_on = dict(raise_on or {})
         self.calls: list[list[Message]] = []
 
     def complete(self, messages: list[Message]) -> CompletionResult:
+        number = len(self.calls)
+        if number in self._raise_on:
+            self.calls.append(list(messages))
+            raise self._raise_on[number]
         if not self._responses:
             raise RuntimeError("FakeClient has no more canned responses.")
         text = self._responses.pop(0)
+        usage = self._usages.pop(0) if self._usages is not None else Usage(prompt_tokens=0, completion_tokens=0)
         self.calls.append(list(messages))
-        return CompletionResult(
-            text=text,
-            usage=Usage(prompt_tokens=0, completion_tokens=0),
-        )
+        return CompletionResult(text=text, usage=usage)

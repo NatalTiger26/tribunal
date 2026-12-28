@@ -85,6 +85,7 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 - Turn 02: case/trb-js-001.json and tribunal/charge.py with validation. note_to_judges kept as an optional field.
 - Turn 03: tribunal/validate.py with one fixture per failure rule. Fenced JSON is rejected by design.
 - Turn 04: role files in case/ and prompts/, tribunal/roles.py builds every prompt, scripts/pre-commit runs the tests and a key scan.
+- Turn 05: tribunal/settings.py, pipeline.py and protocol.py. Both versions, retries, failure handling, budget ceiling. Review findings open for Turn 05b.
 
 ## Decisions log
 

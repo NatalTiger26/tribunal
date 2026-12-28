@@ -17,6 +17,7 @@ from tribunal.roles import (
     RolesError,
     build_advocate_messages,
     build_judge_messages,
+    build_retry_messages,
     list_prompt_files,
     render_charge_sheet,
     resolve_roles,
@@ -519,6 +520,7 @@ def test_r23_list_prompt_files_lists_every_prompt_and_case_file() -> None:
         "prompts/advocate_profile.md",
         "prompts/judge_questions.md",
         "prompts/note_rule.md",
+        "prompts/retry_rule.md",
         "prompts/judges/JDG-A.md",
         "prompts/judges/JDG-B.md",
         "prompts/judges/JDG-C.md",
@@ -545,3 +547,32 @@ def test_r23_every_file_the_builders_read_is_in_list_prompt_files(
     assert read <= listed
     monkeypatch.undo()
     assert {p for p in listed if p.parent.name == "judges"} <= read
+
+
+# ---- build_retry_messages --------------------------------------------------
+
+
+def test_r15_retry_keeps_the_two_messages_and_appends_the_violations_to_the_user_message(
+    sheet: dict, arguments: dict
+) -> None:
+    for original in (build_advocate_messages(sheet, "ADV-D1"), build_judge_messages(sheet, "JDG-A", arguments)):
+        problems = ["The field 'doubt' is missing.", "The field 'closing' has 130 words. The limit is 120."]
+        retry = build_retry_messages(original, problems)
+        assert [m["role"] for m in retry] == ["system", "user"]
+        assert retry[0] == original[0]
+        assert retry[1]["content"].startswith(original[1]["content"])
+        appended = retry[1]["content"][len(original[1]["content"]) :]
+        assert (PROMPTS / "retry_rule.md").read_text(encoding="utf-8").strip() in appended
+        assert all(f"- {problem}" in appended for problem in problems)
+        assert without_blocks(appended) == appended
+
+
+def test_r15_retry_does_not_change_its_input_and_refuses_an_empty_report(sheet: dict) -> None:
+    original = build_advocate_messages(sheet, "ADV-D1")
+    snapshot = copy.deepcopy(original)
+    build_retry_messages(original, ["The field 'doubt' is missing."])
+    assert original == snapshot
+    with pytest.raises(RolesError):
+        build_retry_messages(original, [])
+    with pytest.raises(RolesError):
+        build_retry_messages(original[:1], ["a problem"])

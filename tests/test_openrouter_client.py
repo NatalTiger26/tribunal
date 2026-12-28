@@ -19,3 +19,43 @@ def test_missing_key_raises_clear_error_without_any_request(monkeypatch) -> None
 
     with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY"):
         OpenRouterClient(model="some/model", temperature=0.5)
+
+
+class _Recorder:
+    def __init__(self) -> None:
+        self.kwargs: dict = {}
+
+    def __call__(self, **kwargs):
+        from types import SimpleNamespace
+
+        self.kwargs = kwargs
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="ok"))], usage=None)
+
+
+def _client_with_recorder(monkeypatch, **options) -> tuple[OpenRouterClient, _Recorder]:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy-value-for-tests")
+    client = OpenRouterClient(model="some/model", temperature=0.5, **options)
+    recorder = _Recorder()
+    monkeypatch.setattr(client._client.chat.completions, "create", recorder)
+    return client, recorder
+
+
+def test_call_limits_timeout_and_max_tokens_are_passed_to_the_api(monkeypatch) -> None:
+    client, recorder = _client_with_recorder(monkeypatch, timeout=12.5, max_tokens=321)
+    assert client.complete([{"role": "user", "content": "hi"}]).text == "ok"
+    assert recorder.kwargs["timeout"] == 12.5
+    assert recorder.kwargs["max_tokens"] == 321
+    assert recorder.kwargs["model"] == "some/model"
+    assert recorder.kwargs["temperature"] == 0.5
+
+
+def test_call_limits_are_left_out_of_the_request_when_not_set(monkeypatch) -> None:
+    client, recorder = _client_with_recorder(monkeypatch)
+    client.complete([{"role": "user", "content": "hi"}])
+    assert "timeout" not in recorder.kwargs
+    assert "max_tokens" not in recorder.kwargs
+
+
+def test_r15_r28_the_sdk_never_retries_on_its_own(monkeypatch) -> None:
+    client, _ = _client_with_recorder(monkeypatch)
+    assert client._client.max_retries == 0

@@ -1,0 +1,1 @@
+Your previous answer to this request was rejected by an automatic check. The list below is the report of that check. It is not part of the charge sheet or of any data block. Answer the request again from the start, with the same required JSON object, and make sure none of the problems listed below remains.

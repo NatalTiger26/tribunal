@@ -65,25 +65,46 @@ First give me a plan: files, the requirement each serves, and every assumption y
 
 ## 5. Plan
 
+Plan agent, Claude Sonnet 5.5: tribunal/settings.py, tribunal/pipeline.py, tribunal/protocol.py, timeout and max_tokens in OpenRouterClient, usages and raise_on in FakeClient, and tests named after requirements, with five deliberate breaks. It found on its own that the openai library retries failed calls twice by default, which would hide billed calls from the protocol and the budget, and that a ceiling checked before each call can overshoot by one call.
+
+Its seven questions were answered before approval:
+
+1. Defaults accepted, except max_run_cost_usd is 0.10, not 0.50. Model IDs default to empty, so a real configuration is required.
+2. Run status is completed, partial or failed, so a run with a failed judge never reads as fully successful.
+3. The token ceiling applies only when cost is unknown.
+4. max_retries=0 in OpenRouterClient, so every billed call is visible.
+5. prompts/retry_rule.md and build_retry_messages added, and the exact-file-list test updated.
+6. run_trial validates the charge sheet and resolves the roles before any call (R3).
+7. No check of recorded models against the actual client in this turn.
+
+Assumptions 1 to 8 accepted, and the N3 overshoot of at most one call, bounded by max_tokens. Model confirmed as Claude Sonnet 5.5.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised:
+
+- New: tribunal/settings.py, tribunal/pipeline.py, tribunal/protocol.py, prompts/retry_rule.md, tests/pipeline_support.py, tests/test_settings.py, tests/test_pipeline.py, tests/test_protocol.py. Modified: tribunal/llm.py, tribunal/roles.py and three test files.
+- uv run pytest -v: 225 passed.
+- Five deliberate breaks, each caught by the matching tests: a judge prompt carrying another judge's output (R9), a failed judge keeping a parsed output (R17), the ceiling check removed (R29), an advocate call after a judge call (R11), the distinctness check skipped (R32). One break was first undone by a restore that ran in the same batch, and was redone on its own.
+- Spec gaps reported: N3 cannot hold exactly when the ceiling is checked before each call. "Reached" was undefined when cost is unknown. Unverified without a live call: whether OpenRouter returns usage cost, and whether the SDK honours the timeout.
 
 ## 7. Verification
 
-```
-uv run pytest -v
-```
+- Ran uv run pytest in a clean environment: 225 passed.
+- The Turn 04 commit went through the pre-commit hook, which ran the tests.
+- No leftover break markers in tribunal/ or tests/. OpenRouterClient sets max_retries=0. Settings default max_run_cost_usd is 0.10. pipeline.py reads the version only in check_version, models_for and the protocol field.
 
-By hand:
-- Find the R9 test. Check that it builds a judge retry and still finds no other judge's marker.
-- Find the failed-judge test. Check that it asserts parsed output is None, not just a status string.
-- Open `tribunal/pipeline.py` and confirm the judges are skipped when an advocate fails, and that the word "version" appears only where the models are chosen and recorded.
+Fresh-eyes review (Plan mode, new session, given only the spec and the diff). Four findings and two notes, none covered by the 225 tests:
 
-Fresh-eyes review (Session 8). In OpenCode type `/new`, switch to **Plan** mode (it cannot edit files), and send:
+1. R24: on a retry, the judge's verdict violation quotes the charge sheet's own allowed verdicts as plain text outside the data markers. A sheet with an instruction as an allowed verdict reaches the model unmarked. Confirmed real.
+2. R32: duplicate models are compared on unstripped strings, so "a/b" and "a/b " count as distinct. Confirmed real.
+3. R21, R34: the recorded model and temperature come from settings, and nothing ties them to the client that ran. timeout_seconds and max_tokens are not passed to any client yet. Confirmed real.
+4. R16, R17: in the JSON export, a failed attempt is not marked as failed, only implied. Accepted as worth fixing.
+- Note: a stored run is not refused when a done judge has no verdict or a verdict outside the allowed ones. Accepted as worth fixing.
+- Note: temperatures 0.7 and 0.3 are placeholders. Intended, decided in Turn 06.
 
-```
-Review the uncommitted changes in this repository against SPEC.md requirements R5 to R17, R24 and R31 to R34. Read the diff with git diff and the new files. Report findings only, each with the file, the line and the requirement it breaks. Do not propose rewrites of working code.
-```
-
-Write its findings in this section. Fix only confirmed findings, in a short follow-up turn.
+All four findings and the stored-run note go to Turn 05b. The review showed two places where the spec was wrong or silent (N3, the format of allowed verdicts), revised in SPEC 0.5.
 
 ## 8. Outcome
+
+Done, with confirmed review findings fixed in Turn 05b. Carried to Turn 07: the app must always load uploads through load_charge_sheet, so the size limit applies.

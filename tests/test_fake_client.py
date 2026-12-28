@@ -2,7 +2,7 @@
 
 import pytest
 
-from tribunal.llm import FakeClient, Message
+from tribunal.llm import FakeClient, Message, Usage
 
 
 def test_fake_returns_canned_responses_in_order() -> None:
@@ -34,3 +34,29 @@ def test_fake_raises_when_canned_responses_exhausted() -> None:
     client.complete([{"role": "user", "content": "x"}])
     with pytest.raises(RuntimeError, match="no more canned responses"):
         client.complete([{"role": "user", "content": "y"}])
+
+
+def test_r28_fake_reports_the_usage_given_for_each_response() -> None:
+    first, second = Usage(10, 5, cost=0.01), Usage(20, 8, cost=None)
+    client = FakeClient(["a", "b"], usages=[first, second])
+    assert client.complete([{"role": "user", "content": "x"}]).usage == first
+    assert client.complete([{"role": "user", "content": "y"}]).usage == second
+
+
+def test_r28_fake_without_usages_reports_zero_usage_and_unknown_cost() -> None:
+    usage = FakeClient(["a"]).complete([{"role": "user", "content": "x"}]).usage
+    assert usage == Usage(0, 0, cost=None)
+
+
+def test_r28_fake_refuses_usages_that_do_not_match_the_responses() -> None:
+    with pytest.raises(ValueError, match="one Usage"):
+        FakeClient(["a", "b"], usages=[Usage(1, 1)])
+
+
+def test_r16_fake_raises_on_the_given_call_records_it_and_keeps_its_response() -> None:
+    client = FakeClient(["first", "second"], raise_on={1: TimeoutError("too slow")})
+    assert client.complete([{"role": "user", "content": "a"}]).text == "first"
+    with pytest.raises(TimeoutError, match="too slow"):
+        client.complete([{"role": "user", "content": "b"}])
+    assert len(client.calls) == 2
+    assert client.complete([{"role": "user", "content": "c"}]).text == "second"

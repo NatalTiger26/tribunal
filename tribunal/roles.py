@@ -163,6 +163,24 @@ def build_judge_messages(sheet: dict, judge_id: str, arguments: dict[str, dict])
     ]
 
 
+def build_retry_messages(messages: list[Message], problems: list[str]) -> list[Message]:
+    """The same two messages with the violations appended to the user message (R15).
+
+    The input is the participant's own first messages. Nothing from any other
+    participant, and not the rejected output itself, is added (R7, R9).
+    """
+    if [m["role"] for m in messages] != ["system", "user"]:
+        raise RolesError("A retry needs exactly one system message and one user message.")
+    if not problems:
+        raise RolesError("A retry needs at least one violation to report.")
+    report = "\n".join(f"- {problem}" for problem in problems)
+    user = messages[1]["content"] + "\n\n" + _read_prompt("retry_rule.md") + "\n" + report
+    return [
+        {"role": "system", "content": messages[0]["content"]},
+        {"role": "user", "content": user},
+    ]
+
+
 def list_prompt_files() -> list[Path]:
     """Every file in prompts/ and case/ that the builders read, sorted, for hashing."""
     files = [
