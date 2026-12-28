@@ -1,0 +1,20 @@
+{
+  "JDG-A": [
+    "What general rule was the decision-maker following? State it without names and without words that assume the result. Could everyone in the same situation follow that rule without it defeating itself?",
+    "Did the decision-maker treat every person affected as a person with their own worth, or only as an obstacle or a tool?",
+    "Did the decision-maker have the right or the authority to decide this alone? Was there any lawful or public process available, and did its absence change the duty?",
+    "Suppose someone on the other side used the same rule, based on equally strong guesses. Would the rule still be acceptable?"
+  ],
+  "JDG-B": [
+    "Based only on what the decision-maker knew at that moment, how likely was serious harm if nothing was done? How bad would it be, and how soon would it come? Set hindsight aside.",
+    "What options were open besides the decision taken? How likely was each to work, and what would delay or failure cost?",
+    "What harm could the decision itself cause, for the people affected and for general standards of conduct?",
+    "Which general rule would protect people better in a situation like this one, the rule the decision-maker followed or the opposite rule?"
+  ],
+  "JDG-C": [
+    "Who held real power in this situation, and did it come from people acting together or from force alone?",
+    "Was the decision a tightly limited act, or did it shut out the voices of the many people affected?",
+    "Did the decision-maker think and judge for themselves, or did they simply follow someone else's reasoning or orders?",
+    "How should responsibility be shared among everyone involved? Who must still answer for their own choices?"
+  ]
+}

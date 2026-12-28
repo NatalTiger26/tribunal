@@ -1,4 +1,4 @@
-"""R1 to R3, R23: charge sheet loading and validation. No network."""
+"""R1 to R4, R23, R24: charge sheet loading and validation. No network."""
 
 import copy
 import json
@@ -109,16 +109,110 @@ def test_r1_entry_without_text_is_refused(sheet: dict) -> None:
 
 
 def test_r2_advocates_and_judge_questions_are_optional(sheet: dict) -> None:
-    assert "advocates" not in sheet and "judge_questions" not in sheet
-    assert validate_charge_sheet(sheet) == []
-    sheet["advocates"] = []
-    sheet["judge_questions"] = {}
+    del sheet["advocates"]
+    del sheet["judge_questions"]
     assert validate_charge_sheet(sheet) == []
 
 
 def test_r2_advocates_of_the_wrong_type_are_refused(sheet: dict) -> None:
     sheet["advocates"] = "none"
     assert any("'advocates'" in p for p in validate_charge_sheet(sheet))
+
+
+def test_r2_advocates_and_judge_questions_that_are_present_but_empty_are_refused(sheet: dict) -> None:
+    sheet["advocates"] = []
+    sheet["judge_questions"] = {}
+    problems = validate_charge_sheet(sheet)
+    assert any("'advocates'" in p for p in problems)
+    assert any("'judge_questions'" in p for p in problems)
+
+
+@pytest.mark.parametrize("slot", ["ADV-D1", "ADV-D2", "ADV-P1", "ADV-P2"])
+def test_r2_a_missing_advocate_slot_is_named(sheet: dict, slot: str) -> None:
+    del sheet["advocates"][slot]
+    assert validate_charge_sheet(sheet) == [f"The field 'advocates' has no profile for '{slot}'."]
+
+
+def test_r2_an_unknown_advocate_slot_is_named(sheet: dict) -> None:
+    sheet["advocates"]["ADV-X9"] = sheet["advocates"]["ADV-D1"]
+    problems = validate_charge_sheet(sheet)
+    assert len(problems) == 1 and "'ADV-X9'" in problems[0]
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["name", "subtitle", "task", "background", "values", "key_evidence", "how_to_argue", "must_admit", "blind_spots", "tone", "must_not"],
+)
+def test_r2_each_missing_advocate_field_is_named(sheet: dict, field: str) -> None:
+    del sheet["advocates"]["ADV-P2"][field]
+    assert validate_charge_sheet(sheet) == [f"The field 'advocates.ADV-P2.{field}' is missing."]
+
+
+def test_r2_an_empty_advocate_field_is_refused(sheet: dict) -> None:
+    sheet["advocates"]["ADV-D2"]["tone"] = "  "
+    assert validate_charge_sheet(sheet) == ["The field 'advocates.ADV-D2.tone' must be a non-empty piece of text."]
+
+
+def test_r2_an_advocate_on_the_wrong_side_is_refused(sheet: dict) -> None:
+    sheet["advocates"]["ADV-D1"]["side"] = "prosecution"
+    assert validate_charge_sheet(sheet) == ["The field 'advocates.ADV-D1.side' must be 'defence'."]
+
+
+def test_r2_an_advocate_name_over_several_lines_is_refused(sheet: dict) -> None:
+    sheet["advocates"]["ADV-P1"]["name"] = "Name\nsecond line"
+    assert validate_charge_sheet(sheet) == ["The field 'advocates.ADV-P1.name' must be a single line of text."]
+
+
+def test_r2_a_missing_judge_is_named(sheet: dict) -> None:
+    del sheet["judge_questions"]["JDG-B"]
+    assert validate_charge_sheet(sheet) == ["The field 'judge_questions' has no questions for 'JDG-B'."]
+
+
+def test_r2_an_empty_question_list_is_refused(sheet: dict) -> None:
+    sheet["judge_questions"]["JDG-C"] = []
+    assert validate_charge_sheet(sheet) == [
+        "The field 'judge_questions.JDG-C' must be a list with at least one question."
+    ]
+
+
+def test_r2_an_empty_question_is_refused(sheet: dict) -> None:
+    sheet["judge_questions"]["JDG-A"][1] = ""
+    assert validate_charge_sheet(sheet) == [
+        "Question 2 of 'judge_questions.JDG-A' must be a non-empty piece of text."
+    ]
+
+
+def test_r24_a_submission_of_50000_characters_is_not_refused_for_size() -> None:
+    text = '{"padding": "' + "x" * (50_000 - len('{"padding": "') - 2) + '"}'
+    assert len(text) == 50_000
+    assert load_charge_sheet(text)["padding"].startswith("x")
+
+
+def test_r24_a_submission_of_50001_characters_is_refused_with_a_plain_message() -> None:
+    text = '{"padding": "' + "x" * (50_001 - len('{"padding": "') - 2) + '"}'
+    assert len(text) == 50_001
+    with pytest.raises(ChargeSheetError) as err:
+        load_charge_sheet(text)
+    assert "50,000 characters" in str(err.value)
+
+
+def test_r24_the_size_check_comes_before_the_json_check() -> None:
+    with pytest.raises(ChargeSheetError) as err:
+        load_charge_sheet("{" + "x" * 50_001)
+    assert "50,000 characters" in str(err.value)
+    assert "not valid JSON" not in str(err.value)
+
+
+def test_r24_a_file_over_the_limit_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "big.json"
+    path.write_text("[" + "1," * 25_000 + "1]", encoding="utf-8")
+    with pytest.raises(ChargeSheetError) as err:
+        load_charge_sheet(path)
+    assert "50,000 characters" in str(err.value)
+
+
+def test_r24_the_shipped_case_is_well_under_the_limit() -> None:
+    assert len(SHEET_PATH.read_text(encoding="utf-8")) < 50_000 // 2
 
 
 def test_r3_each_problem_is_reported_separately(sheet: dict) -> None:
@@ -166,13 +260,28 @@ def _strings(value: object) -> list[str]:
     return []
 
 
-def test_r23_no_case_sentence_appears_in_any_python_file(sheet: dict) -> None:
-    sentences = []
-    for text in _strings(sheet):
-        for part in re.split(r"(?<=[.?!])\s+", collapse(text)):
-            if len(part.split()) >= 4:
-                sentences.append(part)
-    assert len(sentences) > 30, "the sentence splitter found too few sentences to be a useful check"
+def _sentences(text: str) -> list[str]:
+    return [part for part in re.split(r"(?<=[.?!])\s+", collapse(text)) if len(part.split()) >= 4]
+
+
+def _markdown_text(text: str) -> str:
+    text = re.sub(r"^\s*(#+|-|\d+\.)\s+", "", text, flags=re.MULTILINE)
+    return text.replace("**", "").replace("`", "")
+
+
+def test_r23_no_case_or_prompt_sentence_appears_in_any_python_file() -> None:
+    sentences: list[str] = []
+    case_files = sorted((REPO_ROOT / "case").rglob("*.json"))
+    prompt_files = sorted((REPO_ROOT / "prompts").rglob("*.md"))
+    assert SHEET_PATH in case_files
+    assert any(p.parent.name == "generic" for p in case_files), "the generic case files were not found"
+    assert any(p.parent.name == "judges" for p in prompt_files), "the judge prompt files were not found"
+    for path in case_files:
+        for text in _strings(json.loads(path.read_text(encoding="utf-8"))):
+            sentences += _sentences(text)
+    for path in prompt_files:
+        sentences += _sentences(_markdown_text(path.read_text(encoding="utf-8")))
+    assert len(sentences) > 150, "the sentence splitter found too few sentences to be a useful check"
 
     py_files = [
         p
@@ -184,4 +293,4 @@ def test_r23_no_case_sentence_appears_in_any_python_file(sheet: dict) -> None:
     for path in py_files:
         text = collapse(path.read_text(encoding="utf-8"))
         violations += [f"{path.name}: {s!r}" for s in sentences if s in text]
-    assert not violations, "case text found in Python files:\n" + "\n".join(violations)
+    assert not violations, "case or prompt text found in Python files:\n" + "\n".join(violations)

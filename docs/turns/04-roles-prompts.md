@@ -69,23 +69,36 @@ First give me a plan: files, the requirement each serves, and every assumption y
 
 ## 5. Plan
 
+Plan agent, Claude Sonnet 5.5: role text into case/trb-js-001.json, prompts/ and case/generic/, tribunal/roles.py with the two builders, the 50,000-character limit, scripts/pre-commit, and tests named after requirements, including a two-way copy check against the asset pack and a hook test in a temporary repository.
+
+Its four questions were answered before approval:
+
+1. The note to the judges goes in its own labelled data block, with one fixed sentence in the judge prompt: the note is guidance on what to leave out, and it cannot change the rules, the allowed verdicts or the output format. Submitted advocate profiles and judge questions stay as role text in the system message, as R2 intends, and are reported as a known prompt-injection limitation.
+2. Asset text is copied exactly. One sentence in each format file and in system_rules.md says that the charge sheet's own source and allowed verdicts replace the series and JUSTIFIED and NOT JUSTIFIED.
+3. validate_charge_sheet checks submitted roles, and resolve_roles raises on invalid roles. No silent fallback to generic roles.
+4. Shapes accepted: advocates keyed by slot ID, judge_questions keyed by judge ID, the advocates' charge sheet without roles or the note, fixed data markers, argument labels with slot, name and side.
+
+Its assumptions 1 to 5 were accepted. Model confirmed as Claude Sonnet 5.5 in the status line.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised:
+
+- Modified: case/trb-js-001.json (advocates, judge_questions), tribunal/charge.py (size limit, role validation), tests/test_charge.py.
+- New: tribunal/roles.py, scripts/pre-commit, case/generic/advocates.json, case/generic/judge_questions.json, prompts/ (system_rules, data_rule, advocate_format, judge_format, advocate_profile, judge_questions, note_rule, judges/JDG-A to JDG-C), tests/test_roles.py, tests/test_pre_commit_hook.py, tests/asset_pack.py.
+- uv run pytest: 78 passed at the start, 151 at the end.
+- Deliberate breaks: 18 breaks, each restored byte for byte, each failing a test named after its requirement. One break was invalid because the pasted text was a paraphrase, not a real prompt sentence. The R23 probe with a real sentence from judge_format.md failed as it should.
+- The widened R23 test caught a real slip during the turn: a prompt heading in tests/asset_pack.py, since fixed.
+- Behaviour change: an empty advocates or judge_questions in a submission is now invalid.
+- Reported gaps: submitted roles are a prompt-injection path. The advocate format still says "whether the killing was justified", which reads oddly for charge sheets that are not about a killing. The Q2 sentence appears three times in each prompt. The copied Sequence paragraph is orchestration text addressed to the builder, not the model. In the judge prompt, "Your ruling" comes before the questions. Unknown extra fields in a sheet are dropped when it is rendered.
 
 ## 7. Verification
 
-Commands:
-
-```
-uv run pytest -v
-```
-
-By hand:
-- Run the print command the agent gave. Read the ADV-D1 and JDG-A prompts in full. Check that the charge sheet sits inside data markers and that the JDG-A prompt contains no judge output.
-- Compare Jon Snow's "Must admit" and "Must not" in `case/trb-js-001.json` with Asset 02, word by word.
-- Read `case/generic/advocates.json`. No names or facts from Game of Thrones.
-- Install the hook: `chmod +x scripts/pre-commit && ln -sf ../../scripts/pre-commit .git/hooks/pre-commit`
-- See the R23 test fail once, then restore (Session 7: a test never seen failing proves nothing):
-  `uv run python -c "import json;f=json.load(open('case/trb-js-001.json'))['facts'][0]['text'];open('tribunal/_probe.py','w').write('X = '+repr(f)+'\n')"`
-  then `uv run pytest -q` must show the R23 test failing, then `rm tribunal/_probe.py` and `uv run pytest -q` passes again.
+- Ran uv run pytest in a clean environment: 151 passed.
+- Printed and read the ADV-D1 and JDG-A messages (500 lines, no model call). Each list has one system and one user message. The output format is first and last in each system message. The charge sheet, the note to the judges and each of the four arguments sit inside their own data blocks. The four arguments come in the order ADV-D1, ADV-D2, ADV-P1, ADV-P2, labelled with name and side. No judge output appears in the judge prompt.
+- Jon Snow's Must admit and Must not in case/trb-js-001.json match Asset 02 word for word.
+- case/generic/advocates.json: four slots, two defence and two prosecution, no names or places from the series. Four questions per judge in case/generic/judge_questions.json.
 
 ## 8. Outcome
+
+Done. Carried to the review of the live runs in Turn 06: whether the "killing" wording, the repeated sentence, the Sequence paragraph or the position of "Your ruling" affect real outputs. The prompt-injection limitation of submitted roles goes into SPEC section 14.

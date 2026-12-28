@@ -27,6 +27,29 @@ REQUIRED_LIST_FIELDS = {
 
 OPTIONAL_FIELDS = ("advocates", "judge_questions", "note_to_judges")
 
+MAX_SUBMISSION_CHARS = 50_000
+
+ADVOCATE_SLOTS = {
+    "ADV-D1": "defence",
+    "ADV-D2": "defence",
+    "ADV-P1": "prosecution",
+    "ADV-P2": "prosecution",
+}
+ADVOCATE_TEXT_FIELDS = (
+    "name",
+    "subtitle",
+    "task",
+    "background",
+    "values",
+    "key_evidence",
+    "how_to_argue",
+    "must_admit",
+    "blind_spots",
+    "tone",
+    "must_not",
+)
+JUDGE_IDS = ("JDG-A", "JDG-B", "JDG-C")
+
 
 class ChargeSheetError(ValueError):
     """The charge sheet could not be read at all. The message is for the user."""
@@ -36,7 +59,8 @@ def load_charge_sheet(source: str | Path) -> dict:
     """Load a charge sheet from a path or from a JSON string.
 
     A str that starts with "{" is read as JSON text. Any other str, and any
-    Path, is read as a file path. Does not validate the content.
+    Path, is read as a file path. A submission over MAX_SUBMISSION_CHARS is
+    refused before it is parsed (R24). Does not validate the content.
     """
     if isinstance(source, str) and source.lstrip().startswith("{"):
         text = source
@@ -50,6 +74,11 @@ def load_charge_sheet(source: str | Path) -> dict:
         except (OSError, UnicodeDecodeError) as err:
             raise ChargeSheetError(f"The file '{path}' could not be read: {err}.") from None
         origin = f"The file '{path}'"
+    if len(text) > MAX_SUBMISSION_CHARS:
+        raise ChargeSheetError(
+            f"{origin} is {len(text):,} characters long. "
+            f"A charge sheet may hold at most {MAX_SUBMISSION_CHARS:,} characters."
+        )
     try:
         data = json.loads(text)
     except json.JSONDecodeError as err:
@@ -124,6 +153,67 @@ def _check_id_list(sheet: dict, field: str, prefix: str, needs_one: bool) -> lis
     return problems
 
 
+def _check_role_text(obj: dict, field: str, path: str, single_line: bool = False) -> list[str]:
+    if field not in obj:
+        return [f"The field '{path}.{field}' is missing."]
+    if not _is_text(obj[field]):
+        return [f"The field '{path}.{field}' must be a non-empty piece of text."]
+    if single_line and "\n" in obj[field]:
+        return [f"The field '{path}.{field}' must be a single line of text."]
+    return []
+
+
+def validate_advocates(value: object) -> list[str]:
+    """Problems with the four advocate profiles (R2, R4). Empty means valid."""
+    slots = ", ".join(ADVOCATE_SLOTS)
+    if not isinstance(value, dict):
+        return [f"The field 'advocates' must be an object with exactly one profile for each of {slots}."]
+    problems: list[str] = []
+    for slot in value:
+        if slot not in ADVOCATE_SLOTS:
+            problems.append(f"The field 'advocates' has an entry '{slot}', which is not one of {slots}.")
+    for slot, side in ADVOCATE_SLOTS.items():
+        if slot not in value:
+            problems.append(f"The field 'advocates' has no profile for '{slot}'.")
+            continue
+        profile = value[slot]
+        path = f"advocates.{slot}"
+        if not isinstance(profile, dict):
+            problems.append(f"The field '{path}' must be an object holding the advocate profile.")
+            continue
+        for field in ADVOCATE_TEXT_FIELDS:
+            problems += _check_role_text(profile, field, path, single_line=field in ("name", "subtitle"))
+        if "side" not in profile:
+            problems.append(f"The field '{path}.side' is missing.")
+        elif profile["side"] != side:
+            problems.append(f"The field '{path}.side' must be '{side}'.")
+    return problems
+
+
+def validate_judge_questions(value: object) -> list[str]:
+    """Problems with the questions of the three judges (R2, R4). Empty means valid."""
+    ids = ", ".join(JUDGE_IDS)
+    if not isinstance(value, dict):
+        return [f"The field 'judge_questions' must be an object with a list of questions for each of {ids}."]
+    problems: list[str] = []
+    for judge_id in value:
+        if judge_id not in JUDGE_IDS:
+            problems.append(f"The field 'judge_questions' has an entry '{judge_id}', which is not one of {ids}.")
+    for judge_id in JUDGE_IDS:
+        if judge_id not in value:
+            problems.append(f"The field 'judge_questions' has no questions for '{judge_id}'.")
+            continue
+        questions = value[judge_id]
+        path = f"judge_questions.{judge_id}"
+        if not isinstance(questions, list) or not questions:
+            problems.append(f"The field '{path}' must be a list with at least one question.")
+            continue
+        for position, question in enumerate(questions, start=1):
+            if not _is_text(question):
+                problems.append(f"Question {position} of '{path}' must be a non-empty piece of text.")
+    return problems
+
+
 def validate_charge_sheet(sheet: object) -> list[str]:
     """Return one plain-words problem per fault. An empty list means the sheet is valid."""
     if not isinstance(sheet, dict):
@@ -134,9 +224,10 @@ def validate_charge_sheet(sheet: object) -> list[str]:
     problems += _check_verdicts(sheet)
     for field, (prefix, needs_one) in REQUIRED_LIST_FIELDS.items():
         problems += _check_id_list(sheet, field, prefix, needs_one)
-    for field in ("advocates", "judge_questions"):
-        if field in sheet and not isinstance(sheet[field], (list, dict)):
-            problems.append(f"The optional field '{field}' must be a list or an object if it is given.")
+    if "advocates" in sheet:
+        problems += validate_advocates(sheet["advocates"])
+    if "judge_questions" in sheet:
+        problems += validate_judge_questions(sheet["judge_questions"])
     if "note_to_judges" in sheet and not _is_text(sheet["note_to_judges"]):
         problems.append("The optional field 'note_to_judges' must be non-empty text if it is given.")
     return problems
