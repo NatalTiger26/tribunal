@@ -49,7 +49,16 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
 
 ## 5. Plan
 
+Plan agent, DeepSeek V4.1 Flash 1214 Free: no production changes unless a check fails. Confirm uv.lock is current and pins streamlit and openai, confirm imports and that no path depends on this machine, confirm the st.secrets fallback and that the app starts with no secrets, and add tests/test_deploy.py. Seven assumptions, all about the cloud itself. Approved as written, with the instruction to stop and report before changing production code if a check failed. None did.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised:
+
+- Added tests/test_deploy.py with four tests: pyproject lists streamlit and openai, requires-python allows 3.12, the root has uv.lock and no Pipfile, environment.yml or requirements.txt, and the app starts with no secrets, shows both stored runs and keeps live trials disabled with the reason.
+- uv lock --check passed. No machine-specific paths in app.py or tribunal/. A copy of only app.py, tribunal/, case/, prompts/ and runs/reference/ in a temporary folder started and showed both stored runs.
+- Four deliberate breaks, each run alone and each caught. Removing openai from pyproject.toml made uv rewrite uv.lock, which the agent restored with git checkout.
+- uv run pytest: 336 passed. No production file changed.
 
 ## 7. Verification
 
@@ -58,6 +67,8 @@ uv run pytest -v
 ```
 
 Deployment log notes. Live checks 1 to 6 on the deployed app. Cost of the live trial.
+
+Checked again on a clean environment: uv run pytest 336 passed.
 
 ## 8. Outcome
 
