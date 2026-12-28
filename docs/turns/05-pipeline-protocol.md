@@ -1,6 +1,6 @@
 # Turn 05: trial pipeline, both versions and the protocol
 
-Date:
+Date: 2026-12-28
 
 ## 1. Intent
 
