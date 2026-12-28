@@ -49,12 +49,28 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
 
 ## 5. Plan
 
+Plan agent, DeepSeek V4 Flash Latest: reasoning_effort in settings (default "low", allowed values checked), default max_tokens 4000, reasoning {"effort": ...} sent through extra_body, finish_reason on CompletionResult and FakeClient, make_client_for passing the effort to every client, an empty reply with finish_reason "length" reported as running out of tokens, and the probe at 300 tokens with the settings' effort.
+
+Approved with one change: finish_reason is also recorded in every AttemptRecord and in both exports, so a stored run shows why an attempt failed. Assumptions 1, 2 and 4 to 6 accepted.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised:
+
+- Modified: tribunal/settings.py, llm.py, pipeline.py, protocol.py, scripts/check_models.py, secrets.example.toml, and seven test files. 18 new tests.
+- uv run pytest: 283 passed.
+- During break 6, OpenRouter refused the request: the key OpenCode used had spent its whole $5 limit, which does not reset. The session continued on OpenCode's own free model, DeepSeek V4.1 Flash 1214 Free. It restored break 6, ran breaks 7 to 13 one at a time, then re-applied break 6 to see it fail, since that failure had not been observed before the interruption.
+- Not verified by design: the real request path for extra_body and reasoning.
 
 ## 7. Verification
 
-```
-uv run pytest -v
-```
+- Ran uv run pytest in a clean environment: 283 passed. No break markers left. OpenRouterClient sends reasoning through extra_body. Settings default max_tokens is 4000 and reasoning_effort "low".
+- Checked the key in .streamlit/secrets.toml through OpenRouter's /api/v1/key: limit 5, usage 5.004, remaining 0. The course key was the key OpenCode used, so the build turns spent it. No other paid key is available.
+- OpenRouter skips budget checks when every candidate endpoint is free, so the app moves to :free models, which are limited by request count instead of credit.
+- Probe 1 on free models: nvidia/nemotron-3.5-lightning, recursive/flint-v1.1 and prime-intellect/intellect-4 passed. z-ai/glm-5.3, google/gemma-4-26b-a4b-it and particle-ai/particle-1 returned 429 "Provider returned error". nvidia/nemotron-3-ultra-550b-a55b returned 404 and was dropped.
+- Probe 2 with a new lineup: nemotron-3.5-lightning, flint-v1.1, nemotron-3-nano-omni-30b-a3b-reasoning and nemotron-3.5-super-vl passed. intellect-4, gemma-4-26b-a4b-it and glm-5.3 returned 429. intellect-4 had passed ten minutes earlier.
+- Finding: free providers answer 429 for a while and then work again. A trial that fails every 429 at once would often stop on a busy provider.
 
 ## 8. Outcome
+
+Reasoning control done. The live runs move to Turn 06c, after rate-limit errors are waited out and retried in a recorded way. SPEC 0.7 adds R36 for this.

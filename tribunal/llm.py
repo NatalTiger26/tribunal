@@ -32,10 +32,11 @@ class Usage:
 
 @dataclass(frozen=True)
 class CompletionResult:
-    """The text a model returns, plus usage."""
+    """The text a model returns, plus usage and why it stopped."""
 
     text: str
     usage: Usage
+    finish_reason: str | None = None
 
 
 class Client(Protocol):
@@ -79,6 +80,10 @@ class OpenRouterClient:
     pipeline made and recorded (R15, R28, R29). json_mode sends
     response_format={"type": "json_object"}, so the API returns JSON, which the
     validator needs and which keeps fenced output out of the replies (R12 to R14).
+    reasoning_effort sends reasoning {"effort": <value>} through extra_body,
+    because the SDK does not name that field (R35). finish_reason travels on
+    CompletionResult, so the pipeline can tell a token-limited stop from a
+    format problem (R35).
     """
 
     BASE_URL = "https://openrouter.ai/api/v1"
@@ -90,6 +95,7 @@ class OpenRouterClient:
         timeout: float | None = None,
         max_tokens: int | None = None,
         json_mode: bool = False,
+        reasoning_effort: str | None = None,
     ) -> None:
         api_key = os.environ.get("OPENROUTER_API_KEY")
         if not api_key:
@@ -102,6 +108,7 @@ class OpenRouterClient:
         self.timeout = timeout
         self.max_tokens = max_tokens
         self.json_mode = json_mode
+        self.reasoning_effort = reasoning_effort
         self._client = OpenAI(base_url=self.BASE_URL, api_key=api_key, max_retries=0)
 
     def complete(self, messages: list[Message]) -> CompletionResult:
@@ -112,6 +119,8 @@ class OpenRouterClient:
             options["max_tokens"] = self.max_tokens
         if self.json_mode:
             options["response_format"] = {"type": "json_object"}
+        if self.reasoning_effort is not None:
+            options["extra_body"] = {"reasoning": {"effort": self.reasoning_effort}}
         response = self._client.chat.completions.create(
             model=self.model,
             messages=messages,
@@ -119,7 +128,12 @@ class OpenRouterClient:
             **options,
         )
         text = response.choices[0].message.content or ""
-        return CompletionResult(text=text, usage=_usage_from_response(response))
+        finish_reason = getattr(response.choices[0], "finish_reason", None)
+        return CompletionResult(
+            text=text,
+            usage=_usage_from_response(response),
+            finish_reason=finish_reason,
+        )
 
 
 class FakeClient:
@@ -131,6 +145,8 @@ class FakeClient:
     usages gives one Usage per response, so a test can report cost. raise_on
     maps a 0-based call number to the exception that call raises. Such a call is
     recorded, and it does not use up a canned response or its usage.
+    finish_reasons gives one finish reason per response, so a test can report
+    why a call stopped, "length" included (R35).
     """
 
     def __init__(
@@ -138,11 +154,15 @@ class FakeClient:
         responses: list[str],
         usages: list[Usage] | None = None,
         raise_on: dict[int, BaseException] | None = None,
+        finish_reasons: list[str | None] | None = None,
     ) -> None:
         if usages is not None and len(usages) != len(responses):
             raise ValueError("FakeClient needs one Usage for each canned response.")
+        if finish_reasons is not None and len(finish_reasons) != len(responses):
+            raise ValueError("FakeClient needs one finish reason for each canned response.")
         self._responses = list(responses)
         self._usages = list(usages) if usages is not None else None
+        self._finish_reasons = list(finish_reasons) if finish_reasons is not None else None
         self._raise_on = dict(raise_on or {})
         self.calls: list[list[Message]] = []
 
@@ -155,5 +175,6 @@ class FakeClient:
             raise RuntimeError("FakeClient has no more canned responses.")
         text = self._responses.pop(0)
         usage = self._usages.pop(0) if self._usages is not None else Usage(prompt_tokens=0, completion_tokens=0)
+        finish_reason = self._finish_reasons.pop(0) if self._finish_reasons is not None else None
         self.calls.append(list(messages))
-        return CompletionResult(text=text, usage=usage)
+        return CompletionResult(text=text, usage=usage, finish_reason=finish_reason)

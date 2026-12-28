@@ -116,10 +116,16 @@ def run(
     sheet: dict | None = None,
     usages: list | None = None,
     raise_on: dict | None = None,
+    finish_reasons: list | None = None,
     on_event=None,
 ) -> tuple[Protocol, Recorder]:
     settings = settings or make_settings()
-    fake = FakeClient(good_responses() if responses is None else responses, usages=usages, raise_on=raise_on)
+    fake = FakeClient(
+        good_responses() if responses is None else responses,
+        usages=usages,
+        raise_on=raise_on,
+        finish_reasons=finish_reasons,
+    )
     models = {pid: "" for pid in PARTICIPANT_IDS}
     if not settings.check_version(version):
         models = settings.models_for(version)

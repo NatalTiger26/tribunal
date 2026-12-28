@@ -4,6 +4,7 @@ import pytest
 
 from pipeline_support import make_settings
 from script_support import load_script
+from tribunal.llm import CompletionResult, Usage
 from tribunal.settings import PARTICIPANT_IDS
 
 
@@ -64,3 +65,51 @@ def test_r26_check_models_refuses_with_no_model_configured(monkeypatch, check_mo
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     settings = make_settings(version_1_model="", version_2_models={})
     assert check_models.refusal_reason(settings) is not None
+
+
+# ---- R35: reasoning effort on the probe -------------------------------------
+
+
+def test_r35_probe_issue_names_running_out_of_tokens_for_an_empty_reply(check_models) -> None:
+    ok = '{"ok": true}'
+    assert check_models.probe_issue(ok, None) is None
+    assert check_models.probe_issue("", "length") == (
+        'the reply is empty and the model ran out of tokens (finish_reason "length").'
+    )
+    assert check_models.probe_issue("", "stop") == "the reply is empty; its finish_reason was 'stop'."
+    assert check_models.probe_issue("not json at all", None) is not None
+
+
+def test_r35_probe_calls_use_max_tokens_300_and_the_settings_reasoning_effort(
+    check_models, monkeypatch, capsys
+) -> None:
+    created: list[dict] = []
+
+    class RecordingClient:
+        def __init__(self, **kwargs):
+            created.append(kwargs)
+
+        def complete(self, messages):
+            return CompletionResult(text='{"ok": true}', usage=Usage(0, 0))
+
+    monkeypatch.setattr(check_models, "OpenRouterClient", RecordingClient)
+    monkeypatch.setattr(check_models, "load_settings", lambda: make_settings(reasoning_effort="medium"))
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    assert check_models.main() == 0
+    assert len(created) == 8
+    assert all(client["max_tokens"] == 300 for client in created)
+    assert all(client["reasoning_effort"] == "medium" for client in created)
+
+
+def test_r35_an_empty_probe_reply_prints_its_finish_reason(check_models, monkeypatch, capsys) -> None:
+    class EmptyClient:
+        def complete(self, messages):
+            return CompletionResult(text="", usage=Usage(0, 0), finish_reason="length")
+
+    monkeypatch.setattr(check_models, "OpenRouterClient", lambda **kwargs: EmptyClient())
+    monkeypatch.setattr(check_models, "load_settings", lambda: make_settings())
+    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    assert check_models.main() == 1
+    out = capsys.readouterr().out
+    assert "ran out of tokens" in out
+    assert "length" in out

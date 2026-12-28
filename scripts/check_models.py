@@ -6,7 +6,10 @@ Live calls, one per model. I (the course owner) run it:
     uv run python scripts/check_models.py
 
 The builder never runs it. Replace any model that fails and run it again until
-all pass (manual steps of Turn 06).
+all pass (manual steps of Turn 06). Every probe sends the settings' reasoning
+effort and allows 300 tokens, so a reasoning model has room to think and answer
+(R35). An empty reply prints its finish_reason, so a token problem is told apart
+from a format problem.
 """
 
 import json
@@ -15,7 +18,7 @@ import sys
 import time
 from collections import defaultdict
 
-from tribunal.llm import OpenRouterClient
+from tribunal.llm import CompletionResult, OpenRouterClient, Usage
 from tribunal.settings import PARTICIPANT_IDS, load_settings
 
 MAX_DISTINCT_MODELS = 10
@@ -70,6 +73,19 @@ def probe_text_ok(text: str) -> str | None:
     return None
 
 
+def probe_issue(text: str, finish_reason: str | None) -> str | None:
+    """An error message when the probe reply is unusable; None when it is ok (R35).
+
+    An empty reply names its finish_reason, so a model that reasoned away its
+    whole budget is told apart from a format problem.
+    """
+    if not text.strip():
+        if finish_reason == "length":
+            return 'the reply is empty and the model ran out of tokens (finish_reason "length").'
+        return f"the reply is empty; its finish_reason was {finish_reason!r}."
+    return probe_text_ok(text)
+
+
 def main() -> int:
     settings = load_settings()
     reason = refusal_reason(settings)
@@ -87,12 +103,13 @@ def main() -> int:
                 model=model,
                 temperature=0.0,
                 timeout=settings.timeout_seconds,
-                max_tokens=20,
+                max_tokens=300,
                 json_mode=True,
+                reasoning_effort=settings.reasoning_effort,
             )
             result = client.complete([{"role": "user", "content": PROBE_USER}])
             latency = time.perf_counter() - started
-            issue = probe_text_ok(result.text)
+            issue = probe_issue(result.text, result.finish_reason)
             if issue is None:
                 status = "ok"
             else:

@@ -53,6 +53,21 @@ def test_r28_fake_refuses_usages_that_do_not_match_the_responses() -> None:
         FakeClient(["a", "b"], usages=[Usage(1, 1)])
 
 
+def test_r35_fake_carries_the_given_finish_reason_for_each_response() -> None:
+    client = FakeClient(["a", "b"], finish_reasons=["length", "stop"])
+    assert client.complete([{"role": "user", "content": "x"}]).finish_reason == "length"
+    assert client.complete([{"role": "user", "content": "y"}]).finish_reason == "stop"
+
+
+def test_r35_fake_without_finish_reasons_reports_none() -> None:
+    assert FakeClient(["a"]).complete([{"role": "user", "content": "x"}]).finish_reason is None
+
+
+def test_r35_fake_refuses_finish_reasons_that_do_not_match_the_responses() -> None:
+    with pytest.raises(ValueError, match="one finish reason"):
+        FakeClient(["a", "b"], finish_reasons=["length"])
+
+
 def test_r16_fake_raises_on_the_given_call_records_it_and_keeps_its_response() -> None:
     client = FakeClient(["first", "second"], raise_on={1: TimeoutError("too slow")})
     assert client.complete([{"role": "user", "content": "a"}]).text == "first"

@@ -37,6 +37,7 @@ class AttemptRecord:
     usage: Usage | None
     valid: bool
     error: str | None = None
+    finish_reason: str | None = None
 
 
 @dataclass
@@ -153,6 +154,7 @@ def _participant_from_dict(data: dict) -> ParticipantRecord:
                 usage=Usage(**usage) if usage is not None else None,
                 valid=raw["valid"],
                 error=raw["error"],
+                finish_reason=raw.get("finish_reason"),
             )
         )
     return ParticipantRecord(
@@ -240,6 +242,8 @@ def _attempt_markdown(record: ParticipantRecord, attempt: AttemptRecord) -> list
     lines = [f"#### Attempt {attempt.number}", ""]
     lines.append(f"- Latency: {attempt.latency_seconds:.3f} seconds")
     lines.append(f"- Usage: {_usage_line(attempt.usage)}")
+    if attempt.finish_reason is not None:
+        lines.append(f"- Finish reason: {attempt.finish_reason!r}")
     if attempt.error is not None:
         lines.append(f"- Call error: {attempt.error}")
     if attempt.problems:

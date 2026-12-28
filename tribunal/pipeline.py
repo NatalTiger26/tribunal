@@ -77,8 +77,9 @@ def make_client_for(settings: Settings, version: int) -> ClientFor:
 
     Each client is built from the same settings the protocol records - the model
     of that participant, its temperature, and the run's timeout and max_tokens -
-    so the recorded model and temperature are the ones used. json_mode travels
-    from settings too, so the two versions differ only in models (R33).
+    so the recorded model and temperature are the ones used. json_mode and
+    reasoning_effort travel from settings too, so the two versions differ only
+    in models (R33, R35).
     """
 
     models = settings.models_for(version)
@@ -90,6 +91,7 @@ def make_client_for(settings: Settings, version: int) -> ClientFor:
             timeout=settings.timeout_seconds,
             max_tokens=settings.max_tokens,
             json_mode=settings.json_mode,
+            reasoning_effort=settings.reasoning_effort,
         )
 
     return client_for
@@ -173,15 +175,22 @@ def _run_participant(
         latency = time.perf_counter() - started
         budget.add(result.usage)
         parsed, problems = validator(result.text, sheet)
+        problems = list(problems)
+        if not result.text.strip() and result.finish_reason == "length":
+            problems.insert(
+                0,
+                'The model ran out of tokens before answering (finish_reason "length").',
+            )
         record.attempts.append(
             AttemptRecord(
                 number,
                 copy.deepcopy(current),
                 result.text,
-                list(problems),
+                problems,
                 latency,
                 result.usage,
                 valid=not problems,
+                finish_reason=result.finish_reason,
             )
         )
         if not problems:

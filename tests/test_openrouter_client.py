@@ -22,20 +22,31 @@ def test_missing_key_raises_clear_error_without_any_request(monkeypatch) -> None
 
 
 class _Recorder:
-    def __init__(self) -> None:
+    def __init__(self, finish_reason: str | None = None) -> None:
+        self.finish_reason = finish_reason
         self.kwargs: dict = {}
 
     def __call__(self, **kwargs):
         from types import SimpleNamespace
 
         self.kwargs = kwargs
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="ok"))], usage=None)
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content="ok"),
+                    finish_reason=self.finish_reason,
+                )
+            ],
+            usage=None,
+        )
 
 
-def _client_with_recorder(monkeypatch, **options) -> tuple[OpenRouterClient, _Recorder]:
+def _client_with_recorder(
+    monkeypatch, finish_reason: str | None = None, **options
+) -> tuple[OpenRouterClient, _Recorder]:
     monkeypatch.setenv("OPENROUTER_API_KEY", "dummy-value-for-tests")
     client = OpenRouterClient(model="some/model", temperature=0.5, **options)
-    recorder = _Recorder()
+    recorder = _Recorder(finish_reason)
     monkeypatch.setattr(client._client.chat.completions, "create", recorder)
     return client, recorder
 
@@ -51,7 +62,7 @@ def test_call_limits_timeout_and_max_tokens_are_passed_to_the_api(monkeypatch) -
 
 def test_call_limits_are_left_out_of_the_request_when_not_set(monkeypatch) -> None:
     client, recorder = _client_with_recorder(monkeypatch)
-    client.complete([{"role": "user", "content": "hi"}])
+    result = client.complete([{"role": "user", "content": "hi"}])
     assert "timeout" not in recorder.kwargs
     assert "max_tokens" not in recorder.kwargs
 
@@ -59,3 +70,25 @@ def test_call_limits_are_left_out_of_the_request_when_not_set(monkeypatch) -> No
 def test_r15_r28_the_sdk_never_retries_on_its_own(monkeypatch) -> None:
     client, _ = _client_with_recorder(monkeypatch)
     assert client._client.max_retries == 0
+
+
+# ---- R35: reasoning effort and finish_reason --------------------------------
+
+
+def test_r35_reasoning_effort_is_sent_with_the_request_through_extra_body(monkeypatch) -> None:
+    client, recorder = _client_with_recorder(monkeypatch, reasoning_effort="low")
+    client.complete([{"role": "user", "content": "hi"}])
+    assert recorder.kwargs["extra_body"] == {"reasoning": {"effort": "low"}}
+
+
+def test_r35_reasoning_effort_is_left_out_when_not_set(monkeypatch) -> None:
+    client, recorder = _client_with_recorder(monkeypatch)
+    assert client.complete([{"role": "user", "content": "hi"}]).finish_reason is None
+    assert "extra_body" not in recorder.kwargs
+
+
+def test_r35_the_completion_result_carries_the_finish_reason(monkeypatch) -> None:
+    client, recorder = _client_with_recorder(monkeypatch, finish_reason="length")
+    result = client.complete([{"role": "user", "content": "hi"}])
+    assert result.finish_reason == "length"
+    assert recorder.kwargs["model"] == "some/model"

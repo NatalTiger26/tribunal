@@ -10,3 +10,5 @@ Corrections made once, so they are not made again. Each line is a rule and the t
 - OpenCode keeps a separate model for Plan and Build. Check the model after every switch between them (Turn 05b).
 - Run deliberate breaks one at a time. A restore that runs in the same batch can undo the break before the test runs (Turn 05).
 - Reasoning models can spend the whole max_tokens budget thinking and return an empty answer. Control the reasoning effort and leave room for the answer (Turn 06 probe).
+- Never run the coding agent on the app's key. The build turns spent the whole course key (Turn 06b).
+- Free models answer 429 for a while and then work again. One probe proves little. Probe twice and plan for waits (Turn 06b).

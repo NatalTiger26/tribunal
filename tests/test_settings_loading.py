@@ -84,10 +84,11 @@ def test_r26_defaults_apply_when_nothing_is_set(monkeypatch, tmp_path) -> None:
     assert all(model == "" for model in loaded.version_2_models.values())
     assert loaded.temperatures == {"advocate": 0.7, "judge": 0.3}
     assert loaded.timeout_seconds == 90.0
-    assert loaded.max_tokens == 2000
+    assert loaded.max_tokens == 4000
     assert loaded.max_run_cost_usd == 0.10
     assert loaded.max_run_tokens == 150_000
     assert loaded.json_mode is True
+    assert loaded.reasoning_effort == "low"
     assert loaded.access_code == ""
     assert loaded.daily_live_runs == 10
 
@@ -142,3 +143,31 @@ def test_r26_secrets_example_lists_every_key_without_a_real_value() -> None:
     for key in SECRETS_KEYS:
         assert f"{key} =" in text, f"secrets.example.toml is missing the key {key}"
     assert "sk-" not in text, "secrets.example.toml must not contain anything key-like (N1)"
+
+
+# ---- R35: reasoning effort --------------------------------------------------
+
+
+def test_r35_reasoning_effort_loads_from_the_environment(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    monkeypatch.setenv("REASONING_EFFORT", "high")
+    assert load_settings(tmp_path / "missing.toml").reasoning_effort == "high"
+
+
+def test_r35_reasoning_effort_loads_from_the_secrets_file(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    path = write_secrets(tmp_path, 'REASONING_EFFORT = "medium"\n')
+    assert load_settings(path).reasoning_effort == "medium"
+
+
+def test_r35_an_unknown_reasoning_effort_is_a_plain_error(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    monkeypatch.setenv("REASONING_EFFORT", "urgent")
+    with pytest.raises(ValueError, match="REASONING_EFFORT"):
+        load_settings(tmp_path / "missing.toml")
+
+
+def test_r35_secrets_example_sets_max_tokens_to_4000_and_reasoning_effort_low() -> None:
+    text = (REPO_ROOT / "secrets.example.toml").read_text(encoding="utf-8")
+    assert "MAX_TOKENS = 4000" in text
+    assert "REASONING_EFFORT = \"low\"" in text

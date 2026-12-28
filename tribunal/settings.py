@@ -24,6 +24,10 @@ ADVOCATE_IDS = tuple(ADVOCATE_SLOTS)
 PARTICIPANT_IDS = (*ADVOCATE_IDS, *JUDGE_IDS)
 VERSIONS = (1, 2)
 
+# OpenRouter reasoning effort values (R35). "none" is rejected by some models,
+# so the default is "low" and every call sends one of these.
+REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high")
+
 SECRETS_KEYS = (
     "OPENROUTER_API_KEY",
     "MODEL_V1",
@@ -41,6 +45,7 @@ SECRETS_KEYS = (
     "TIMEOUT_SECONDS",
     "MAX_TOKENS",
     "JSON_MODE",
+    "REASONING_EFFORT",
     "ACCESS_CODE",
     "DAILY_LIVE_RUNS",
 )
@@ -71,10 +76,11 @@ class Settings:
     version_2_models: Mapping[str, str] = field(default_factory=dict)
     temperatures: Mapping[str, float] = field(default_factory=_default_temperatures)
     timeout_seconds: float = 90.0
-    max_tokens: int = 2000
+    max_tokens: int = 4000
     max_run_cost_usd: float = 0.10
     max_run_tokens: int = 150_000
     json_mode: bool = True
+    reasoning_effort: str = "low"
     access_code: str = ""
     daily_live_runs: int = 10
 
@@ -88,6 +94,7 @@ class Settings:
             "max_run_cost_usd": self.max_run_cost_usd,
             "max_run_tokens": self.max_run_tokens,
             "json_mode": self.json_mode,
+            "reasoning_effort": self.reasoning_effort,
             "daily_live_runs": self.daily_live_runs,
         }
         body = ", ".join(f"{name}={value!r}" for name, value in public.items())
@@ -216,6 +223,15 @@ def _parse_bool(name: str, raw: object) -> bool:
     raise ValueError(f"The setting '{name}' must be true or false, not {raw!r}.")
 
 
+def _parse_reasoning_effort(name: str, raw: object) -> str:
+    text = _parse_str(name, raw)
+    if text not in REASONING_EFFORTS:
+        raise ValueError(
+            f"The setting '{name}' must be one of {', '.join(REASONING_EFFORTS)}, not {text!r}."
+        )
+    return text
+
+
 def load_settings(secrets_path: str | Path | None = None) -> Settings:
     """Every setting: environment first, the secrets file second, defaults last (R26).
 
@@ -259,6 +275,7 @@ def load_settings(secrets_path: str | Path | None = None) -> Settings:
         max_run_cost_usd=_parse_float("MAX_RUN_COST_USD", value("MAX_RUN_COST_USD", defaults.max_run_cost_usd)),
         max_run_tokens=_parse_int("MAX_RUN_TOKENS", value("MAX_RUN_TOKENS", defaults.max_run_tokens)),
         json_mode=_parse_bool("JSON_MODE", value("JSON_MODE", defaults.json_mode)),
+        reasoning_effort=_parse_reasoning_effort("REASONING_EFFORT", value("REASONING_EFFORT", defaults.reasoning_effort)),
         access_code=_parse_str("ACCESS_CODE", value("ACCESS_CODE", "")),
         daily_live_runs=_parse_int("DAILY_LIVE_RUNS", value("DAILY_LIVE_RUNS", defaults.daily_live_runs)),
     )

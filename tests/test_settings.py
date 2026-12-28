@@ -98,6 +98,7 @@ def test_r29_defaults_for_limits_and_temperatures() -> None:
     assert settings.max_run_cost_usd == 0.10
     assert settings.max_run_tokens == 150_000
     assert settings.timeout_seconds == 90
-    assert settings.max_tokens == 2000
+    assert settings.max_tokens == 4000
+    assert settings.reasoning_effort == "low"
     assert settings.temperature_for("ADV-P2") == settings.temperatures["advocate"] == 0.7
     assert settings.temperature_for("JDG-A") == settings.temperatures["judge"] == 0.3

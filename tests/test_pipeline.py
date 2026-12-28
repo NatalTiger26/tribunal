@@ -1,5 +1,6 @@
 """R5 to R11, R15 to R17, R24, R29, R31 to R33: the trial pipeline. FakeClient only, no network."""
 
+import json
 import re
 
 import pytest
@@ -19,6 +20,7 @@ from pipeline_support import (
 from tribunal import pipeline as pipeline_module
 from tribunal.llm import CompletionResult, Usage
 from tribunal.pipeline import run_trial
+from tribunal.protocol import Protocol
 from tribunal.roles import BEGIN_MARKER
 from tribunal.settings import PARTICIPANT_IDS
 
@@ -367,11 +369,11 @@ def test_r33_with_the_same_canned_outputs_both_versions_send_identical_messages(
 
 
 def test_r21_r34_make_client_for_builds_each_client_from_the_settings_that_are_recorded(monkeypatch) -> None:
-    created: list[tuple[str, float, float | None, int | None, bool]] = []
+    created: list[tuple[str, float, float | None, int | None, bool, str]] = []
 
     class RecordingClient:
-        def __init__(self, model, temperature, timeout=None, max_tokens=None, json_mode=None):
-            created.append((model, temperature, timeout, max_tokens, json_mode))
+        def __init__(self, model, temperature, timeout=None, max_tokens=None, json_mode=None, reasoning_effort=None):
+            created.append((model, temperature, timeout, max_tokens, json_mode, reasoning_effort))
 
         def complete(self, messages):
             raise AssertionError("constructing clients must not call the model")
@@ -388,6 +390,7 @@ def test_r21_r34_make_client_for_builds_each_client_from_the_settings_that_are_r
             settings.timeout_seconds,
             settings.max_tokens,
             settings.json_mode,
+            settings.reasoning_effort,
         )
         for participant_id in PARTICIPANT_IDS
     ]
@@ -395,12 +398,12 @@ def test_r21_r34_make_client_for_builds_each_client_from_the_settings_that_are_r
 
 
 def test_r34_a_trial_run_with_make_client_for_records_the_models_the_clients_were_given(monkeypatch) -> None:
-    created: list[tuple[str, float, float | None, int | None, bool]] = []
+    created: list[tuple[str, float, float | None, int | None, bool, str]] = []
     responses = iter(good_responses())
 
     class ServingClient:
-        def __init__(self, model, temperature, timeout=None, max_tokens=None, json_mode=None):
-            created.append((model, temperature, timeout, max_tokens, json_mode))
+        def __init__(self, model, temperature, timeout=None, max_tokens=None, json_mode=None, reasoning_effort=None):
+            created.append((model, temperature, timeout, max_tokens, json_mode, reasoning_effort))
 
         def complete(self, messages):
             return CompletionResult(text=next(responses), usage=Usage(10, 10))
@@ -414,6 +417,7 @@ def test_r34_a_trial_run_with_make_client_for_records_the_models_the_clients_wer
     assert [c[1] for c in created] == [settings.temperature_for(pid) for pid in PARTICIPANT_IDS]
     assert all(c[2] == settings.timeout_seconds and c[3] == settings.max_tokens for c in created)
     assert all(c[4] == settings.json_mode for c in created)
+    assert all(c[5] == settings.reasoning_effort for c in created)
     assert [r.model for r in protocol.participants] == models_used
 
 
@@ -436,3 +440,87 @@ def test_r3_invalid_roles_in_a_charge_sheet_make_no_model_call() -> None:
     protocol, recorder = run(sheet=sheet)
     assert recorder.calls == [] and protocol.status == "failed"
     assert "judge_questions" in protocol.failure_reason
+
+
+# ---- R35: reasoning effort and finish_reason --------------------------------
+
+
+def test_r35_make_client_for_passes_the_same_reasoning_effort_in_both_versions(monkeypatch) -> None:
+    created: list[tuple[str, str]] = []
+
+    class RecordingClient:
+        def __init__(self, model, temperature, reasoning_effort=None, **rest):
+            created.append((model, reasoning_effort))
+
+        def complete(self, messages):
+            raise AssertionError("constructing clients must not call the model")
+
+    monkeypatch.setattr(pipeline_module, "OpenRouterClient", RecordingClient)
+    settings = make_settings(reasoning_effort="medium")
+    for version in (1, 2):
+        client_for = pipeline_module.make_client_for(settings, version)
+        for participant_id in PARTICIPANT_IDS:
+            client_for(participant_id)
+    assert len(created) == 2 * 7
+    assert {effort for _, effort in created} == {"medium"}, "both versions must send the same reasoning effort (R33)"
+
+
+def test_r35_an_empty_reply_that_ran_out_of_tokens_is_a_failed_attempt_with_that_reason() -> None:
+    protocol, recorder = run(
+        responses=["", advocate_output("ADV-D1")],
+        finish_reasons=["length", None],
+    )
+    record = protocol.participant("ADV-D1")
+    assert record.status == "done"
+    assert len(recorder.calls_of("ADV-D1")) == 2, "the retry did not happen, so the test would prove nothing"
+    first = record.attempts[0]
+    assert first.finish_reason == "length"
+    assert first.valid is False
+    assert "ran out of tokens" in first.problems[0] and "length" in first.problems[0]
+    assert "ran out of tokens" in recorder.calls_of("ADV-D1")[1].messages[1]["content"]
+
+
+def test_r35_repeated_token_exhaustion_is_a_failure_with_that_reason() -> None:
+    protocol, recorder = run(responses=["", ""], finish_reasons=["length", "length"])
+    record = protocol.participant("ADV-D1")
+    assert record.status == "failed"
+    assert record.parsed_output is None
+    assert [a.raw_text for a in record.attempts] == ["", ""]
+    assert all(a.finish_reason == "length" for a in record.attempts)
+    assert "ran out of tokens" in record.failure_reason
+    assert protocol.status == "failed"
+    assert "no judge ruled" in protocol.failure_reason
+    assert all(protocol.participant(j).status == "not_run" for j in JUDGES)
+    assert len(recorder.calls) == 2
+
+
+def test_r35_a_full_reply_with_finish_reason_length_is_not_flagged_as_token_exhaustion() -> None:
+    responses = [
+        *[advocate_output(slot) for slot in ADVOCATES],
+        judge_output("JDG-A"),
+        judge_output("JDG-B"),
+        judge_output("JDG-C"),
+    ]
+    finish_reasons = [None] * 4 + [None, "length", None]
+    protocol, _ = run(responses=responses, finish_reasons=finish_reasons)
+    assert protocol.status == "completed"
+    record = protocol.participant("JDG-B")
+    assert record.status == "done"
+    assert record.attempts[0].finish_reason == "length"
+    assert record.attempts[0].problems == []
+    assert protocol.failure_reason is None
+
+
+def test_r35_the_finish_reason_is_recorded_on_every_attempt_in_json_and_markdown() -> None:
+    protocol, _ = run(responses=["", ""], finish_reasons=["length", "length"])
+    record = protocol.participant("ADV-D1")
+    assert all(a.finish_reason == "length" for a in record.attempts)
+
+    data = json.loads(protocol.to_json())
+    attempts = next(p for p in data["participants"] if p["participant_id"] == "ADV-D1")["attempts"]
+    assert [a["finish_reason"] for a in attempts] == ["length", "length"]
+    assert Protocol.from_json(protocol.to_json()) == protocol
+
+    markdown = protocol.to_markdown()
+    section = markdown.split("### ADV-D1")[1].split("### ADV-D2")[0]
+    assert "- Finish reason: 'length'" in section
