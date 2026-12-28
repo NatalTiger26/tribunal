@@ -93,6 +93,7 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 - Turn 07: Streamlit interface in app.py over a pure tribunal/view.py. Both versions' stored runs, live trial behind the access code, daily cap, costs, downloads. Version 2 reference run is partial.
 - Turn 08: deployment checks and tests. Models moved to paid (D1 revised). Complete reference runs for both versions. Live at https://tribunal-trb-js-001.streamlit.app/.
 - Turn 09: final README and trial time text. SPEC 1.0. Project complete.
+- Turn 10: LIVE_TRIALS_OPEN makes the access code optional (D3 revised, SPEC 1.1). The deployed app has live trials open.
 
 ## Decisions log
 

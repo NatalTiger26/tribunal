@@ -230,6 +230,8 @@ def record_live_run(store: dict, utc_date: str) -> int:
 
 
 def access_code_problems(settings: Settings, entered_code: str) -> list[str]:
+    if settings.live_trials_open:
+        return []
     if not settings.access_code.strip():
         return ["Live trials are unavailable because no access code is configured."]
     if not entered_code:

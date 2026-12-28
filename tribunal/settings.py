@@ -49,6 +49,7 @@ SECRETS_KEYS = (
     "REASONING_EFFORT",
     "RATE_LIMIT_WAITS",
     "ACCESS_CODE",
+    "LIVE_TRIALS_OPEN",
     "DAILY_LIVE_RUNS",
 )
 
@@ -85,6 +86,7 @@ class Settings:
     reasoning_effort: str = "low"
     rate_limit_waits: tuple[float, float] = (10.0, 30.0)
     access_code: str = ""
+    live_trials_open: bool = False
     daily_live_runs: int = 10
 
     def __repr__(self) -> str:
@@ -99,6 +101,7 @@ class Settings:
             "json_mode": self.json_mode,
             "reasoning_effort": self.reasoning_effort,
             "rate_limit_waits": self.rate_limit_waits,
+            "live_trials_open": self.live_trials_open,
             "daily_live_runs": self.daily_live_runs,
         }
         body = ", ".join(f"{name}={value!r}" for name, value in public.items())
@@ -317,5 +320,6 @@ def load_settings(
         reasoning_effort=_parse_reasoning_effort("REASONING_EFFORT", value("REASONING_EFFORT", defaults.reasoning_effort)),
         rate_limit_waits=_parse_rate_limit_waits("RATE_LIMIT_WAITS", value("RATE_LIMIT_WAITS", "10,30")),
         access_code=_parse_str("ACCESS_CODE", value("ACCESS_CODE", "")),
+        live_trials_open=_parse_bool("LIVE_TRIALS_OPEN", value("LIVE_TRIALS_OPEN", defaults.live_trials_open)),
         daily_live_runs=_parse_int("DAILY_LIVE_RUNS", value("DAILY_LIVE_RUNS", defaults.daily_live_runs)),
     )

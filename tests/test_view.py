@@ -279,6 +279,29 @@ def test_access_code_gate_rejects_a_non_ascii_code_with_the_wrong_code_message()
     assert any("not correct" in p for p in problems)
 
 
+def test_d3_open_live_trials_need_no_access_code_whatever_was_entered() -> None:
+    settings = Settings(version_1_model="vendor/solo", access_code="right", live_trials_open=True)
+    assert live_trial_problems(settings, 1, "", 0, "2026-12-29") == []
+    assert live_trial_problems(settings, 1, "wrong", 0, "2026-12-29") == []
+    assert live_trial_problems(settings, 1, "wroñg", 0, "2026-12-29") == []
+    unset = Settings(version_1_model="vendor/solo", live_trials_open=True)
+    assert live_trial_problems(unset, 1, "", 0, "2026-12-29") == []
+
+
+def test_d3_open_live_trials_still_stop_at_the_daily_cap() -> None:
+    settings = Settings(version_1_model="vendor/solo", live_trials_open=True, daily_live_runs=1)
+    problems = live_trial_problems(settings, 1, "", 1, "2026-12-29")
+    assert any("paused" in p and "daily cap" in p for p in problems)
+
+
+def test_d3_open_live_trials_still_block_a_bad_version_2_setup() -> None:
+    models = {pid: f"vendor/model-{n}" for n, pid in enumerate(PARTICIPANT_IDS, start=1)}
+    models["JDG-C"] = models["JDG-A"]
+    settings = Settings(version_1_model="vendor/solo", version_2_models=models, live_trials_open=True)
+    problems = live_trial_problems(settings, 2, "", 0, "2026-12-29")
+    assert any("more than one participant" in p for p in problems)
+
+
 def test_spec7_build_view_carries_one_runs_cost_and_its_completeness() -> None:
     protocol, _ = run(usages=[Usage(100, 50, cost=0.01)] * 7, sleep=lambda _: None)
     screen = build_view(protocol)

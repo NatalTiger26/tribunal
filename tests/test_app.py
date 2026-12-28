@@ -361,3 +361,99 @@ def test_a_finished_live_trial_appears_in_its_own_section_above_the_tabs(isolate
     live_index = next(i for i, value in enumerate(markdown_values) if "Live result: Version 2" in value)
     stored_index = next(i for i, value in enumerate(markdown_values) if "Stored run from" in value)
     assert live_index < stored_index
+
+
+# ---- D3: open live trials ----------------------------------------------------
+
+
+def test_d3_open_mode_shows_the_notice_and_hides_the_access_code_box(isolated_app) -> None:
+    _reference, calls = isolated_app
+    at = make_app({"LIVE_TRIALS_OPEN": "true", "MODEL_V1": "vendor/solo"})
+    at.run()
+
+    assert not at.exception
+    text = all_text(at)
+    assert (
+        "Live trials are open. Each trial costs the author about a cent, "
+        "so please run only what you need."
+    ) in text
+    assert all(input_box.label != "Access code" for input_box in at.text_input)
+    assert start_button(at).disabled is False
+    assert calls == []
+
+
+def test_d3_open_mode_can_start_with_no_code_entered(isolated_app, monkeypatch: pytest.MonkeyPatch) -> None:
+    _reference, _calls = isolated_app
+    started: list[int] = []
+
+    def fake_run_trial(sheet, version, client_for, settings, on_event=None, sleep=None):
+        started.append(version)
+        st.stop()
+
+    monkeypatch.setattr("tribunal.pipeline.run_trial", fake_run_trial)
+    at = make_app({"LIVE_TRIALS_OPEN": "true", "MODEL_V1": "vendor/solo"})
+    at.run()
+
+    assert not at.exception
+    assert start_button(at).disabled is False
+    start_button(at).click().run()
+    assert not at.exception
+    assert started == [1]
+
+
+def test_d3_open_mode_still_stops_at_the_daily_cap(isolated_app) -> None:
+    _reference, calls = isolated_app
+    at = make_app(
+        {
+            "LIVE_TRIALS_OPEN": "true",
+            "MODEL_V1": "vendor/solo",
+            "DAILY_LIVE_RUNS": 0,
+        }
+    )
+    at.run()
+
+    assert not at.exception
+    text = all_text(at)
+    assert "Live trials are paused" in text
+    assert "daily cap" in text
+    assert start_button(at).disabled is True
+    assert calls == []
+
+
+def test_d3_open_mode_still_blocks_a_bad_version_2_setup(isolated_app) -> None:
+    _reference, calls = isolated_app
+    models = {pid: f"vendor/model-{n}" for n, pid in enumerate(PARTICIPANT_IDS, start=1)}
+    models["JDG-C"] = models["JDG-A"]
+    secrets = {"LIVE_TRIALS_OPEN": "true", "MODEL_V1": "vendor/solo"}
+    for pid, model in models.items():
+        secrets["MODEL_V2_" + pid.replace("-", "_")] = model
+    at = make_app(secrets)
+    at.run()
+    at.radio(key="version_choice").set_value("Version 2: seven models").run()
+
+    assert not at.exception
+    text = all_text(at)
+    assert "Version 2 uses the model" in text
+    assert "more than one participant" in text
+    assert start_button(at).disabled is True
+    assert calls == []
+
+
+def test_r3_open_mode_still_blocks_an_invalid_charge_sheet(
+    isolated_app, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    _reference, calls = isolated_app
+    case_dir = tmp_path / "case"
+    case_dir.mkdir()
+    (case_dir / "trb-js-001.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(view, "REPO_ROOT", tmp_path)
+
+    at = make_app({"LIVE_TRIALS_OPEN": "true", "MODEL_V1": "vendor/solo"})
+    at.run()
+
+    assert not at.exception
+    assert start_button(at).disabled is True
+    text = all_text(at)
+    assert "The required field 'case_id' is missing." in text
+    assert "The charge sheet is not valid. No trial can start." in text
+    assert calls == []

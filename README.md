@@ -38,7 +38,7 @@ The app runs two versions. Version 1 uses one model for all seven participants. 
 
 Each version's stored reference run is shown by default in its own tab. A stored run is labeled with its date and is not a live result.
 
-Live trials need an access code. The access code is not in the repository. Ask the author for it and enter it under **Live trial**.
+Live trials on the deployed app need no access code. Each trial costs the author about a cent. A daily cap applies. When it is reached, the app says live trials are paused and starts no trial.
 
 The default charge sheet is preloaded. You can upload another charge sheet as a JSON file in the Charge sheet section. [case/trb-js-001.json](case/trb-js-001.json) is an example of the format. An invalid file lists each problem and starts no trial.
 
@@ -68,7 +68,7 @@ mkdir -p .streamlit
 cp secrets.example.toml .streamlit/secrets.toml
 ```
 
-Open `.streamlit/secrets.toml` and replace the placeholder values for `OPENROUTER_API_KEY` and `ACCESS_CODE`. The file is git-ignored. Never commit a key or the access code.
+Open `.streamlit/secrets.toml` and replace the placeholder value for `OPENROUTER_API_KEY`. `ACCESS_CODE` is needed to start a live trial unless `LIVE_TRIALS_OPEN` is true. The example file leaves `LIVE_TRIALS_OPEN = false`. The file is git-ignored. Never commit a key or the access code.
 
 Start the app from the repository root:
 
@@ -86,7 +86,7 @@ Run the test suite from the repository root:
 uv run pytest
 ```
 
-All 336 tests pass. The tests use the fake client, make no network calls and need no API key.
+All 349 tests pass. The tests use the fake client, make no network calls and need no API key.
 
 ## Checking the definition of done
 
@@ -161,4 +161,4 @@ The project was built by directing the coding agent OpenCode. There is one turn 
 
 ## Status
 
-Final state, 29 December 2026. The app is deployed at https://tribunal-trb-js-001.streamlit.app/. Both versions run in the same app with a stored reference run for each version. The test suite has 336 tests, all passing with no network calls.
+Final state, 29 December 2026. The app is deployed at https://tribunal-trb-js-001.streamlit.app/. Both versions run in the same app with a stored reference run for each version. The test suite has 349 tests, all passing with no network calls.

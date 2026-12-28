@@ -18,6 +18,10 @@ KEEP_PAGE_OPEN_NOTE = (
     "Keep this page open and do not change anything on it until the trial finishes. "
     "Changing an input stops the trial."
 )
+LIVE_TRIALS_OPEN_NOTE = (
+    "Live trials are open. Each trial costs the author about a cent, "
+    "so please run only what you need."
+)
 
 
 @st.cache_resource
@@ -281,7 +285,11 @@ def main() -> None:
         key="version_choice",
     )
     version = next(v for v, label in view.VERSION_OPTIONS if label == chosen_label)
-    entered_code = st.text_input("Access code", type="password", key="access_code_entry")
+    if settings.live_trials_open:
+        st.info(LIVE_TRIALS_OPEN_NOTE)
+        entered_code = ""
+    else:
+        entered_code = st.text_input("Access code", type="password", key="access_code_entry")
 
     problems = list(setting_problems)
     if sheet is None:

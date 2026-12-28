@@ -43,7 +43,16 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
 
 ## 5. Plan
 
+Plan agent, DeepSeek V4.1 Flash 1214 Free: add LIVE_TRIALS_OPEN to settings (default false, same precedence as the other settings), return no access-code problem when it is true, hide the access code box and show the open-trials notice in app.py, update README.md and secrets.example.toml, and add tests for open mode while leaving the closed-mode tests unchanged. Four assumptions, all about secrets and the cloud. Approved as written.
+
 ## 6. Execution
+
+The Build ran on DeepSeek V4.1 Flash 1214 Free until OpenCode's free daily messages ran out, part way through the deliberate breaks. It left one break in place: app.py had "if False:" instead of "if sheet is None:", so two charge-sheet tests failed. I switched the same session to the paid DeepSeek V4.1 Flash 1214 on OpenRouter, the same model, to finish the turn, with a prompt that named the leftover break.
+
+- Changed: tribunal/settings.py, tribunal/view.py, app.py, secrets.example.toml, README.md, tests/test_settings_loading.py, tests/test_view.py, tests/test_app.py.
+- Deliberate breaks before the interruption, each alone and each caught: default flipped to true, loaded value hard-coded, example set to true, open-mode return removed, app open check replaced, daily-cap check removed, Version 2 check removed.
+- After the interruption: the charge-sheet break was confirmed failing, then restored. README semicolons removed and the test counts updated.
+- uv run pytest: 349 passed. No "if False" left in app.py.
 
 ## 7. Verification
 
@@ -51,4 +60,8 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
 uv run pytest -v
 ```
 
+Checked again on a clean environment: 349 passed. No break markers. secrets.example.toml keeps LIVE_TRIALS_OPEN = false, so a fresh copy is closed by default.
+
 ## 8. Outcome
+
+Live trials can be opened by a setting instead of a code that would have to be shared outside the repository. The deployed app sets LIVE_TRIALS_OPEN = true. The daily cap, the per-run ceiling and the key's $2 limit still bound the cost. Lesson: a free model's daily quota can end a turn in the middle of a deliberate break, so check for a leftover break before trusting the result.

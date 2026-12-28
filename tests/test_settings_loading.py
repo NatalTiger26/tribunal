@@ -237,3 +237,33 @@ def test_r36_a_bad_rate_limit_waits_value_is_a_plain_error(monkeypatch, tmp_path
 def test_r36_secrets_example_sets_rate_limit_waits() -> None:
     text = (REPO_ROOT / "secrets.example.toml").read_text(encoding="utf-8")
     assert 'RATE_LIMIT_WAITS = "10,30"' in text
+
+
+# ---- D3: open live trials ----------------------------------------------------
+
+
+def test_d3_live_trials_open_defaults_to_false(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    assert load_settings(tmp_path / "missing.toml").live_trials_open is False
+
+
+@pytest.mark.parametrize(("text", "expected"), [("true", True), ("false", False)])
+def test_d3_live_trials_open_parses_true_and_false(monkeypatch, tmp_path, text, expected) -> None:
+    clear_env(monkeypatch)
+    path = write_secrets(tmp_path, f"LIVE_TRIALS_OPEN = {text}\n")
+    assert load_settings(path).live_trials_open is expected
+
+
+def test_d3_live_trials_open_follows_setting_precedence(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    path = write_secrets(tmp_path, "LIVE_TRIALS_OPEN = false\n")
+    loaded = load_settings(path, secrets_table={"LIVE_TRIALS_OPEN": "true"})
+    assert loaded.live_trials_open is True
+    monkeypatch.setenv("LIVE_TRIALS_OPEN", "false")
+    loaded = load_settings(path, secrets_table={"LIVE_TRIALS_OPEN": "true"})
+    assert loaded.live_trials_open is False
+
+
+def test_d3_secrets_example_sets_live_trials_open_false() -> None:
+    text = (REPO_ROOT / "secrets.example.toml").read_text(encoding="utf-8")
+    assert "LIVE_TRIALS_OPEN = false" in text
