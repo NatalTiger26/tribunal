@@ -116,4 +116,5 @@ Each entry says what was decided and why, on the day it was decided.
 - 2026-12-28: D2. Temperature 0.7 for advocates and 0.3 for judges. Reasoning effort minimal, because three models refuse none. max_tokens 8000. Rate-limit waits 30 and 90 seconds.
 - 2026-12-28: D2 revised. max_tokens 16000, because free models ran out of 8000 in two live trials (Turn 07).
 - 2026-12-28: D1 revised. Paid models on the author's own key ($2 credit limit), because none of eight Version 2 runs on free models completed. Version 1: nvidia/nemotron-3.5-lightning. Version 2: nemotron-3.5-lightning, mistral-small-3.2-24b-instruct, gpt-oss-20b and hy4.1-flash for the advocates, deepseek-v4.1-flash-1214, qwen3.7-flash and gemma-4-31b-it for the judges. OpenCode never uses this key.
+- 2026-12-29: D3 revised. LIVE_TRIALS_OPEN makes the access code optional. The deployed app sets it to true, because the submission has no private channel for the code. The daily cap, the per-run ceiling and the key's $2 limit stay.
 - Open: none of D1 to D7.

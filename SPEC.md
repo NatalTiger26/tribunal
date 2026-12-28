@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 1.0 · Default case TRB-JS-001 (the Jon Snow case) · Status: final
+Version 1.1 · Default case TRB-JS-001 (the Jon Snow case) · Status: final
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -153,7 +153,7 @@ The interface is specified here and judged by me. Building it may go to a design
 
 ### Interaction model
 
-Five actions only: choose or upload a charge sheet, choose the version, enter the access code for a live trial, start the trial, download the protocol. No settings, sliders or model pickers in the UI.
+Five actions only: choose or upload a charge sheet, choose the version, enter the access code for a live trial when one is required, start the trial, download the protocol. No settings, sliders or model pickers in the UI.
 
 ### Feedback
 
@@ -235,7 +235,7 @@ Automated checks use the fake client.
 
 Decided on 2026-12-27:
 
-- **D3** Budget protection. The app shows the stored reference run by default, clearly labeled. Live trials need an access code. A daily cap on live trials applies on top. The cap is kept in memory and resets when the app restarts, so the key's own spending limit stays the hard cap. Reason: the course key has a $5 lifetime limit.
+- **D3** Budget protection. The app shows the stored reference run by default, clearly labeled. Live trials need an access code unless the setting LIVE_TRIALS_OPEN is true. The deployed app sets it to true, so a reader can run a live trial without asking the author. The daily cap, the per-run cost ceiling and the key's $2 credit limit apply in both modes. The cap is kept in memory and resets when the app restarts, so the key's own spending limit stays the hard cap. Reason: the course key has a $5 lifetime limit.
 - **D4** Persistence. Download only. No database.
 - **D5** Generic roles. A charge sheet without advocate profiles or judge questions uses two generic defence profiles, two generic prosecution profiles and generic judge questions from `case/generic/`.
 - **D6** Format. JSON only.
@@ -287,3 +287,4 @@ The specification is a hypothesis. Each revision records what changed it.
 - 0.9, 28 Dec, after the Turn 07 live trials: D2 revised to max_tokens 16000, because nemotron as a judge and flint as an advocate used the whole 8000.
 - 0.10, 28 Dec, before deployment: D1 revised to paid models on the author's key with a $2 limit, after none of eight Version 2 runs on free models completed. The first complete Version 2 run took under 5 minutes and cost $0.0077. N4 revised.
 - 1.0, 29 Dec, final. What the live runs changed, in order: R35 (reasoning effort) after reasoning models spent their whole budget thinking, R36 (rate-limit retries) after free providers answered 429, max_tokens raised from 4000 to 16000 (D2), and the move from free to paid models (D1) after no Version 2 run on free models completed. N4 now describes trials of a few minutes. Deployed at https://tribunal-trb-js-001.streamlit.app/.
+- 1.1, 29 Dec: D3 revised. The access code becomes optional through LIVE_TRIALS_OPEN, because the submission has no private channel for the code. The daily cap, the per-run ceiling and the key's $2 limit stay.
