@@ -259,31 +259,43 @@ def _parse_rate_limit_waits(name: str, raw: object) -> tuple[float, float]:
     return values[0], values[1]
 
 
-def load_settings(secrets_path: str | Path | None = None) -> Settings:
-    """Every setting: environment first, the secrets file second, defaults last (R26).
+def load_settings(
+    secrets_path: str | Path | None = None,
+    secrets_table: Mapping[str, object] | None = None,
+) -> Settings:
+    """Every setting: environment first, then secrets_table, then the secrets file, defaults last (R26).
 
     secrets_path defaults to .streamlit/secrets.toml beside the repository
-    root. A missing file contributes nothing. A value set in the environment to
-    a non-empty string shadows the file. When the API key comes from the file it
-    is copied into os.environ, because OpenRouterClient reads it there. The key
-    and the access code are never printed, logged or included in repr.
+    root. A missing file contributes nothing. secrets_table lets the Streamlit
+    app pass st.secrets on Community Cloud, where an environment variable's
+    value may live only there. A value set in the environment to a non-empty
+    string shadows both; a value in secrets_table shadows the file. When the API
+    key comes from secrets_table or the file it is copied into os.environ,
+    because OpenRouterClient reads it there. The key and the access code are
+    never printed, logged or included in repr.
     """
     file_values = _read_secrets(secrets_path)
+    app_values: Mapping[str, object] = secrets_table or {}
     env = os.environ
 
     def value(env_name: str, default: object) -> object:
         text = env.get(env_name, "")
         if text.strip():
             return text
+        raw = app_values.get(env_name)
+        if _present(raw):
+            return raw
         raw = file_values.get(env_name)
         if _present(raw):
             return raw
         return default
 
-    if not env.get("OPENROUTER_API_KEY", "").strip() and _present(file_values.get("OPENROUTER_API_KEY")):
-        os.environ["OPENROUTER_API_KEY"] = _parse_str(
-            "OPENROUTER_API_KEY", file_values["OPENROUTER_API_KEY"]
-        ).strip()
+    if not env.get("OPENROUTER_API_KEY", "").strip():
+        key = app_values.get("OPENROUTER_API_KEY")
+        if not _present(key):
+            key = file_values.get("OPENROUTER_API_KEY")
+        if _present(key):
+            os.environ["OPENROUTER_API_KEY"] = _parse_str("OPENROUTER_API_KEY", key).strip()
 
     version_2_models = {
         participant: _parse_str(_model_v2_var(participant), value(_model_v2_var(participant), ""))

@@ -12,3 +12,4 @@ Corrections made once, so they are not made again. Each line is a rule and the t
 - Reasoning models can spend the whole max_tokens budget thinking and return an empty answer. Control the reasoning effort and leave room for the answer (Turn 06 probe).
 - Never run the coding agent on the app's key. The build turns spent the whole course key (Turn 06b).
 - Free models answer 429 for a while and then work again. One probe proves little. Probe twice and plan for waits (Turn 06b).
+- Changing any input on a Streamlit page restarts the script and ends a long trial running in it. Tell the user to leave the page alone (Turn 07).

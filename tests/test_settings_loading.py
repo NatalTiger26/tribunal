@@ -76,6 +76,39 @@ def test_r26_environment_wins_over_the_secrets_file(monkeypatch, tmp_path) -> No
     assert load_settings(path).version_1_model == "env/solo"
 
 
+def test_r26_settings_load_from_st_secrets_when_missing_from_the_environment(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    path = write_secrets(tmp_path, 'MODEL_V1 = "file/solo"\nACCESS_CODE = "file-code"\n')
+    loaded = load_settings(
+        path,
+        secrets_table={
+            "MODEL_V1": "cloud/solo",
+            "MODEL_V2_ADV_D1": "cloud/d1",
+            "ACCESS_CODE": "cloud-code",
+        },
+    )
+    assert loaded.version_1_model == "cloud/solo"
+    assert loaded.version_2_models["ADV-D1"] == "cloud/d1"
+    assert loaded.access_code == "cloud-code"
+
+
+def test_r26_environment_wins_over_st_secrets(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    monkeypatch.setenv("MODEL_V1", "env/solo")
+    loaded = load_settings(
+        tmp_path / "missing.toml",
+        secrets_table={"MODEL_V1": "cloud/solo", "ACCESS_CODE": "cloud-code"},
+    )
+    assert loaded.version_1_model == "env/solo"
+    assert loaded.access_code == "cloud-code"
+
+
+def test_r26_a_key_from_st_secrets_reaches_os_environ(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    load_settings(tmp_path / "missing.toml", secrets_table={"OPENROUTER_API_KEY": "cloud-key-value"})
+    assert os.environ["OPENROUTER_API_KEY"] == "cloud-key-value"
+
+
 def test_r26_defaults_apply_when_nothing_is_set(monkeypatch, tmp_path) -> None:
     clear_env(monkeypatch)
     loaded = load_settings(tmp_path / "missing.toml")
@@ -167,9 +200,9 @@ def test_r35_an_unknown_reasoning_effort_is_a_plain_error(monkeypatch, tmp_path)
         load_settings(tmp_path / "missing.toml")
 
 
-def test_r35_secrets_example_sets_max_tokens_to_4000_and_reasoning_effort_low() -> None:
+def test_r35_secrets_example_sets_max_tokens_to_16000_and_reasoning_effort_low() -> None:
     text = (REPO_ROOT / "secrets.example.toml").read_text(encoding="utf-8")
-    assert "MAX_TOKENS = 4000" in text
+    assert "MAX_TOKENS = 16000" in text
     assert "REASONING_EFFORT = \"low\"" in text
 
 

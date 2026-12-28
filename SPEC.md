@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.8 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
+Version 0.9 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -250,7 +250,7 @@ Decided on 2026-12-28:
 Decided on 2026-12-28 from the live runs (Turns 06 to 06c):
 
 - **D1** Models. The course key is spent, so every model is an OpenRouter :free model. Version 1: nvidia/nemotron-3.5-lightning. Version 2 advocates: nemotron-3.5-lightning, recursive/flint-v1.1, nemotron-3-nano-omni-30b-a3b-reasoning, nemotron-3.5-super-vl. Version 2 judges: prime-intellect/intellect-4, z-ai/glm-5.3, particle-ai/particle-1. The models that passed the probes most reliably play the advocates, because an advocate failure stops the run and a judge failure does not.
-- **D2** Temperature 0.7 for advocates and 0.3 for judges. Reasoning effort minimal for every call, because three models refuse none. max_tokens 8000. Rate-limit waits 30 and 90 seconds.
+- **D2** Temperature 0.7 for advocates and 0.3 for judges. Reasoning effort minimal for every call, because three models refuse none. max_tokens 16000, raised from 8000 after two free models ran out of tokens in live trials. Rate-limit waits 30 and 90 seconds.
 
 
 ## 14. Known pitfalls
@@ -284,3 +284,4 @@ The specification is a hypothesis. Each revision records what changed it.
 - 0.6, 28 Dec, after the Turn 06 model probe: R35. All seven chosen models are reasoning models, and five returned empty replies because their reasoning used the whole token budget.
 - 0.7, 28 Dec, after the free-model probes: R36. The course key is spent, so the app runs on free models, whose providers answer 429 for a while and then work again.
 - 0.8, 28 Dec, after the live runs: D1 and D2 decided. Two reader pitfalls added from the review of the Version 1 judgments. N4 revised, because a trial on free models takes about 10 to 20 minutes.
+- 0.9, 28 Dec, after the Turn 07 live trials: D2 revised to max_tokens 16000, because nemotron as a judge and flint as an advocate used the whole 8000.

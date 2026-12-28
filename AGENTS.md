@@ -90,6 +90,7 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 - Turn 06: load_settings, scripts/check_models.py and scripts/live_run.py. The model probe showed reasoning models returning empty replies, fixed in Turn 06b.
 - Turn 06b: reasoning effort on every call, max_tokens 4000, finish_reason recorded. The course key is spent, so the app uses free models.
 - Turn 06c: rate-limit errors waited out and retried (R36). Version 1 reference run stored. Failed runs kept in runs/failed/.
+- Turn 07: Streamlit interface in app.py over a pure tribunal/view.py. Both versions' stored runs, live trial behind the access code, daily cap, costs, downloads. Version 2 reference run is partial.
 
 ## Decisions log
 
@@ -111,4 +112,5 @@ Each entry says what was decided and why, on the day it was decided.
 - 2026-12-28: The course key is spent and no other paid key is available. The app uses OpenRouter :free models, and OpenCode uses OpenCode's own free models, so the two do not share one daily allowance.
 - 2026-12-28: D1. Version 1 uses nvidia/nemotron-3.5-lightning:free. Version 2 uses nemotron-3.5-lightning, recursive/flint-v1.1, nemotron-3-nano-omni-30b-a3b-reasoning and nemotron-3.5-super-vl for the advocates, and prime-intellect/intellect-4, z-ai/glm-5.3 and particle-ai/particle-1 for the judges, all :free. The most reliable models play the advocates, because an advocate failure stops the run.
 - 2026-12-28: D2. Temperature 0.7 for advocates and 0.3 for judges. Reasoning effort minimal, because three models refuse none. max_tokens 8000. Rate-limit waits 30 and 90 seconds.
+- 2026-12-28: D2 revised. max_tokens 16000, because free models ran out of 8000 in two live trials (Turn 07).
 - Open: none of D1 to D7.
