@@ -62,6 +62,12 @@ uv run pytest -v
 
 Checked again on a clean environment: 349 passed. No break markers. secrets.example.toml keeps LIVE_TRIALS_OPEN = false, so a fresh copy is closed by default.
 
+Live app after the push and after adding LIVE_TRIALS_OPEN = true to the cloud's Secrets, 29 Dec 2026, checked by Claude in the Claude desktop browser pane at my request:
+
+- First load: AttributeError at "if settings.live_trials_open". The cloud ran the new app.py with the old tribunal/settings.py still loaded in memory. Rebooting the app from share.streamlit.io fixed it.
+- After the reboot: no error, no access code box, the open-trials notice shown, start enabled.
+- One live Version 1 trial: completed, under 2 minutes, $0.0088. Verdicts NOT JUSTIFIED, JUSTIFIED, NOT JUSTIFIED.
+
 ## 8. Outcome
 
-Live trials can be opened by a setting instead of a code that would have to be shared outside the repository. The deployed app sets LIVE_TRIALS_OPEN = true. The daily cap, the per-run ceiling and the key's $2 limit still bound the cost. Lesson: a free model's daily quota can end a turn in the middle of a deliberate break, so check for a leftover break before trusting the result.
+Live trials can be opened by a setting instead of a code that would have to be shared outside the repository. The deployed app sets LIVE_TRIALS_OPEN = true. The daily cap, the per-run ceiling and the key's $2 limit still bound the cost. Lesson: after a push that changes the tribunal package, reboot the cloud app, because it can keep old modules loaded. And a free model's daily quota can end a turn in the middle of a deliberate break, so check for a leftover break before trusting the result.

@@ -15,3 +15,4 @@ Corrections made once, so they are not made again. Each line is a rule and the t
 - Changing any input on a Streamlit page restarts the script and ends a long trial running in it. Tell the user to leave the page alone (Turn 07).
 - Free models fail in a new place on almost every run. Swapping one failing model at a time wastes hours. For a demo that must work, a cheap paid model on a key with a hard credit limit costs about a cent a trial (Turn 08).
 - A free model's daily quota can end a turn in the middle of a deliberate break. After any interrupted turn, search for leftover breaks and run the full suite before trusting the result (Turn 10).
+- Streamlit Community Cloud reruns app.py after a push but can keep imported modules from before. After a push that changes the package, reboot the app and check it (Turn 10).
