@@ -367,17 +367,17 @@ def test_r33_with_the_same_canned_outputs_both_versions_send_identical_messages(
 
 
 def test_r21_r34_make_client_for_builds_each_client_from_the_settings_that_are_recorded(monkeypatch) -> None:
-    created: list[tuple[str, float, float | None, int | None]] = []
+    created: list[tuple[str, float, float | None, int | None, bool]] = []
 
     class RecordingClient:
-        def __init__(self, model, temperature, timeout=None, max_tokens=None):
-            created.append((model, temperature, timeout, max_tokens))
+        def __init__(self, model, temperature, timeout=None, max_tokens=None, json_mode=None):
+            created.append((model, temperature, timeout, max_tokens, json_mode))
 
         def complete(self, messages):
             raise AssertionError("constructing clients must not call the model")
 
     monkeypatch.setattr(pipeline_module, "OpenRouterClient", RecordingClient)
-    settings = make_settings(timeout_seconds=12.5, max_tokens=777)
+    settings = make_settings(timeout_seconds=12.5, max_tokens=777, json_mode=False)
     client_for = pipeline_module.make_client_for(settings, 2)
     for participant_id in PARTICIPANT_IDS:
         client_for(participant_id)
@@ -387,6 +387,7 @@ def test_r21_r34_make_client_for_builds_each_client_from_the_settings_that_are_r
             settings.temperature_for(participant_id),
             settings.timeout_seconds,
             settings.max_tokens,
+            settings.json_mode,
         )
         for participant_id in PARTICIPANT_IDS
     ]
@@ -394,12 +395,12 @@ def test_r21_r34_make_client_for_builds_each_client_from_the_settings_that_are_r
 
 
 def test_r34_a_trial_run_with_make_client_for_records_the_models_the_clients_were_given(monkeypatch) -> None:
-    created: list[tuple[str, float, float | None, int | None]] = []
+    created: list[tuple[str, float, float | None, int | None, bool]] = []
     responses = iter(good_responses())
 
     class ServingClient:
-        def __init__(self, model, temperature, timeout=None, max_tokens=None):
-            created.append((model, temperature, timeout, max_tokens))
+        def __init__(self, model, temperature, timeout=None, max_tokens=None, json_mode=None):
+            created.append((model, temperature, timeout, max_tokens, json_mode))
 
         def complete(self, messages):
             return CompletionResult(text=next(responses), usage=Usage(10, 10))
@@ -412,6 +413,7 @@ def test_r34_a_trial_run_with_make_client_for_records_the_models_the_clients_wer
     assert [c[0] for c in created] == models_used
     assert [c[1] for c in created] == [settings.temperature_for(pid) for pid in PARTICIPANT_IDS]
     assert all(c[2] == settings.timeout_seconds and c[3] == settings.max_tokens for c in created)
+    assert all(c[4] == settings.json_mode for c in created)
     assert [r.model for r in protocol.participants] == models_used
 
 

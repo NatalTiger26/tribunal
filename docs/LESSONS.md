@@ -9,3 +9,4 @@ Corrections made once, so they are not made again. Each line is a rule and the t
 - Never paste a key into OpenCode or a chat. Keys go only into `.streamlit/secrets.toml` or the deployment's secrets settings (23 Dec).
 - OpenCode keeps a separate model for Plan and Build. Check the model after every switch between them (Turn 05b).
 - Run deliberate breaks one at a time. A restore that runs in the same batch can undo the break before the test runs (Turn 05).
+- Reasoning models can spend the whole max_tokens budget thinking and return an empty answer. Control the reasoning effort and leave room for the answer (Turn 06 probe).

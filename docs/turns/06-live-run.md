@@ -71,14 +71,27 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
 
 ## 5. Plan
 
+Plan agent, DeepSeek V4 Flash Latest: load_settings (environment, then .streamlit/secrets.toml, then defaults) with the key kept out of Settings and its repr, json_mode in OpenRouterClient and make_client_for, scripts/check_models.py, scripts/live_run.py built on make_client_for, secrets.example.toml, and offline tests.
+
+Approved with two changes: json_mode defaults to True, so a forgotten setting fails safe, and run files carry the local date and time and are never overwritten. Assumptions 1 to 4 and 6 to 8 accepted.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised:
+
+- Modified: tribunal/settings.py, tribunal/llm.py, tribunal/pipeline.py, tests/test_pipeline.py. New: scripts/check_models.py, scripts/live_run.py, secrets.example.toml, tests/script_support.py, tests/test_settings_loading.py, tests/test_live_run.py, tests/test_check_models.py.
+- uv run pytest: 265 passed, 25 new.
+- Eight deliberate breaks, one at a time, each failing its test and passing on restore: env-over-file precedence, repr redaction, json_mode default, cost-cap refusal, repeated-model refusal, no overwrite, probe reply validation, json_mode reaching every client.
+- Not verified by design: any real model call.
 
 ## 7. Verification
 
-```
-uv run pytest -v
-```
-
-Model probe results. Live run results for each version: models, statuses, attempts, total cost. Review of each judgment against the five questions. Findings and what they changed.
+- Ran uv run pytest in a clean environment: 265 passed.
+- secrets.example.toml holds placeholders only. live_run.py builds clients with make_client_for and refuses to overwrite a run.
+- .streamlit/secrets.toml created outside git. git status does not list it.
+- Model probe, scripts/check_models.py, total cost $0.000112. Version 1: deepseek/deepseek-v4.1-flash-1214. Version 2: that model plus mistralai/mistral-5-flash, qwen/qwen4-35b-a3b, tencent/hy4.1-flash, meta/muse-ember-1.1, moonshotai/kimi-k3.2-flash and prime-intellect/intellect-4, chosen from OpenRouter's model list as inexpensive models from seven providers that support JSON output. DeepSeek and Tencent replied correctly. The other five returned empty content in about one second.
+- Finding: all seven models are reasoning models. OpenRouter counts reasoning tokens against max_tokens and returns empty content with finish_reason "length" when reasoning uses the whole budget. The probe allowed 20 tokens. Live trials at 2000 tokens would risk the same failure, most of all for the judges.
 
 ## 8. Outcome
+
+Tooling done. The live runs move to Turn 06b, after reasoning effort is controlled on every call and max_tokens leaves room for reasoning and the answer. SPEC 0.6 adds R35 for this.

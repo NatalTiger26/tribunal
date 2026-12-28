@@ -76,7 +76,9 @@ class OpenRouterClient:
 
     timeout (seconds) and max_tokens are passed to every call when set. The SDK
     never retries on its own (max_retries=0), so every billed call is one the
-    pipeline made and recorded (R15, R28, R29).
+    pipeline made and recorded (R15, R28, R29). json_mode sends
+    response_format={"type": "json_object"}, so the API returns JSON, which the
+    validator needs and which keeps fenced output out of the replies (R12 to R14).
     """
 
     BASE_URL = "https://openrouter.ai/api/v1"
@@ -87,6 +89,7 @@ class OpenRouterClient:
         temperature: float,
         timeout: float | None = None,
         max_tokens: int | None = None,
+        json_mode: bool = False,
     ) -> None:
         api_key = os.environ.get("OPENROUTER_API_KEY")
         if not api_key:
@@ -98,6 +101,7 @@ class OpenRouterClient:
         self.temperature = temperature
         self.timeout = timeout
         self.max_tokens = max_tokens
+        self.json_mode = json_mode
         self._client = OpenAI(base_url=self.BASE_URL, api_key=api_key, max_retries=0)
 
     def complete(self, messages: list[Message]) -> CompletionResult:
@@ -106,6 +110,8 @@ class OpenRouterClient:
             options["timeout"] = self.timeout
         if self.max_tokens is not None:
             options["max_tokens"] = self.max_tokens
+        if self.json_mode:
+            options["response_format"] = {"type": "json_object"}
         response = self._client.chat.completions.create(
             model=self.model,
             messages=messages,

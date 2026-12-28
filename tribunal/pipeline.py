@@ -77,7 +77,8 @@ def make_client_for(settings: Settings, version: int) -> ClientFor:
 
     Each client is built from the same settings the protocol records - the model
     of that participant, its temperature, and the run's timeout and max_tokens -
-    so the recorded model and temperature are the ones used.
+    so the recorded model and temperature are the ones used. json_mode travels
+    from settings too, so the two versions differ only in models (R33).
     """
 
     models = settings.models_for(version)
@@ -88,6 +89,7 @@ def make_client_for(settings: Settings, version: int) -> ClientFor:
             temperature=settings.temperature_for(participant_id),
             timeout=settings.timeout_seconds,
             max_tokens=settings.max_tokens,
+            json_mode=settings.json_mode,
         )
 
     return client_for
