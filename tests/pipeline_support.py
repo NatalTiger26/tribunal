@@ -4,6 +4,7 @@ import copy
 import dataclasses
 import json
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -118,6 +119,7 @@ def run(
     raise_on: dict | None = None,
     finish_reasons: list | None = None,
     on_event=None,
+    sleep=time.sleep,
 ) -> tuple[Protocol, Recorder]:
     settings = settings or make_settings()
     fake = FakeClient(
@@ -130,7 +132,14 @@ def run(
     if not settings.check_version(version):
         models = settings.models_for(version)
     recorder = Recorder(fake, models)
-    protocol = run_trial(sheet if sheet is not None else load_sheet(), version, recorder.client_for, settings, on_event)
+    protocol = run_trial(
+        sheet if sheet is not None else load_sheet(),
+        version,
+        recorder.client_for,
+        settings,
+        on_event,
+        sleep=sleep,
+    )
     return protocol, recorder
 
 

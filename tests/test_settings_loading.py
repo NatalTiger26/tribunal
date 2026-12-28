@@ -171,3 +171,36 @@ def test_r35_secrets_example_sets_max_tokens_to_4000_and_reasoning_effort_low() 
     text = (REPO_ROOT / "secrets.example.toml").read_text(encoding="utf-8")
     assert "MAX_TOKENS = 4000" in text
     assert "REASONING_EFFORT = \"low\"" in text
+
+
+# ---- R36: rate-limit waits ---------------------------------------------------
+
+
+def test_r36_rate_limit_waits_default_to_ten_and_thirty_seconds(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    assert load_settings(tmp_path / "missing.toml").rate_limit_waits == (10.0, 30.0)
+
+
+def test_r36_rate_limit_waits_load_from_the_environment(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    monkeypatch.setenv("RATE_LIMIT_WAITS", "2.5, 7")
+    assert load_settings(tmp_path / "missing.toml").rate_limit_waits == (2.5, 7.0)
+
+
+def test_r36_rate_limit_waits_load_from_a_secrets_file(monkeypatch, tmp_path) -> None:
+    clear_env(monkeypatch)
+    path = write_secrets(tmp_path, 'RATE_LIMIT_WAITS = "1, 20"\n')
+    assert load_settings(path).rate_limit_waits == (1.0, 20.0)
+
+
+@pytest.mark.parametrize("value", ["10", "10,30,60", "10,soon", "-1,30", "nan,30", "inf,30", "10,"])
+def test_r36_a_bad_rate_limit_waits_value_is_a_plain_error(monkeypatch, tmp_path, value) -> None:
+    clear_env(monkeypatch)
+    monkeypatch.setenv("RATE_LIMIT_WAITS", value)
+    with pytest.raises(ValueError, match="RATE_LIMIT_WAITS"):
+        load_settings(tmp_path / "missing.toml")
+
+
+def test_r36_secrets_example_sets_rate_limit_waits() -> None:
+    text = (REPO_ROOT / "secrets.example.toml").read_text(encoding="utf-8")
+    assert 'RATE_LIMIT_WAITS = "10,30"' in text

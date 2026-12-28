@@ -8,6 +8,7 @@ model plays each participant. Nothing else in the Tribunal reads the version
 (R33).
 """
 
+import math
 import os
 import tomllib
 from collections import defaultdict
@@ -46,6 +47,7 @@ SECRETS_KEYS = (
     "MAX_TOKENS",
     "JSON_MODE",
     "REASONING_EFFORT",
+    "RATE_LIMIT_WAITS",
     "ACCESS_CODE",
     "DAILY_LIVE_RUNS",
 )
@@ -81,6 +83,7 @@ class Settings:
     max_run_tokens: int = 150_000
     json_mode: bool = True
     reasoning_effort: str = "low"
+    rate_limit_waits: tuple[float, float] = (10.0, 30.0)
     access_code: str = ""
     daily_live_runs: int = 10
 
@@ -95,6 +98,7 @@ class Settings:
             "max_run_tokens": self.max_run_tokens,
             "json_mode": self.json_mode,
             "reasoning_effort": self.reasoning_effort,
+            "rate_limit_waits": self.rate_limit_waits,
             "daily_live_runs": self.daily_live_runs,
         }
         body = ", ".join(f"{name}={value!r}" for name, value in public.items())
@@ -232,6 +236,29 @@ def _parse_reasoning_effort(name: str, raw: object) -> str:
     return text
 
 
+def _parse_rate_limit_waits(name: str, raw: object) -> tuple[float, float]:
+    text = _parse_str(name, raw)
+    parts = [part.strip() for part in text.split(",")]
+    if len(parts) != 2 or any(not part for part in parts):
+        raise ValueError(
+            f"The setting '{name}' must be two comma-separated numbers of seconds, not {text!r}."
+        )
+    values: list[float] = []
+    for part in parts:
+        try:
+            seconds = float(part)
+        except ValueError:
+            raise ValueError(
+                f"The setting '{name}' must be two comma-separated numbers of seconds, not {text!r}."
+            ) from None
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError(
+                f"The setting '{name}' must contain non-negative finite seconds, not {text!r}."
+            )
+        values.append(seconds)
+    return values[0], values[1]
+
+
 def load_settings(secrets_path: str | Path | None = None) -> Settings:
     """Every setting: environment first, the secrets file second, defaults last (R26).
 
@@ -276,6 +303,7 @@ def load_settings(secrets_path: str | Path | None = None) -> Settings:
         max_run_tokens=_parse_int("MAX_RUN_TOKENS", value("MAX_RUN_TOKENS", defaults.max_run_tokens)),
         json_mode=_parse_bool("JSON_MODE", value("JSON_MODE", defaults.json_mode)),
         reasoning_effort=_parse_reasoning_effort("REASONING_EFFORT", value("REASONING_EFFORT", defaults.reasoning_effort)),
+        rate_limit_waits=_parse_rate_limit_waits("RATE_LIMIT_WAITS", value("RATE_LIMIT_WAITS", "10,30")),
         access_code=_parse_str("ACCESS_CODE", value("ACCESS_CODE", "")),
         daily_live_runs=_parse_int("DAILY_LIVE_RUNS", value("DAILY_LIVE_RUNS", defaults.daily_live_runs)),
     )

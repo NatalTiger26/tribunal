@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.7 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
+Version 0.8 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -200,7 +200,7 @@ Non-functional requirements, with the ISO/IEC 25010 quality each protects:
 - **N1** Secrets never enter git. `.env` and `.streamlit/secrets.toml` are ignored. (Security)
 - **N2** Tests make no network calls. (Maintainability)
 - **N3** A run stops before any further call once it reaches the per-run ceiling. It can exceed the ceiling by at most one call, and max_tokens bounds that call. (Performance efficiency, Safety)
-- **N4** A trial finishes within a few minutes, with progress shown throughout. (Interaction capability)
+- **N4** A trial on free models takes about 10 to 20 minutes. Progress is shown for every participant throughout, including waits for a busy provider. (Interaction capability)
 
 ## 11. Deployment and documentation
 
@@ -247,10 +247,11 @@ Decided on 2026-12-28:
 
 - **Version 2 models.** Seven models from different providers where possible. Different model families disagree more usefully than runs of one model, which share its blind spots (Session 8).
 
-Still open, to be decided from the first live runs (Turn 06):
+Decided on 2026-12-28 from the live runs (Turns 06 to 06c):
 
-- **D1** The Version 1 model and the seven Version 2 models.
-- **D2** Temperature per role.
+- **D1** Models. The course key is spent, so every model is an OpenRouter :free model. Version 1: nvidia/nemotron-3.5-lightning. Version 2 advocates: nemotron-3.5-lightning, recursive/flint-v1.1, nemotron-3-nano-omni-30b-a3b-reasoning, nemotron-3.5-super-vl. Version 2 judges: prime-intellect/intellect-4, z-ai/glm-5.3, particle-ai/particle-1. The models that passed the probes most reliably play the advocates, because an advocate failure stops the run and a judge failure does not.
+- **D2** Temperature 0.7 for advocates and 0.3 for judges. Reasoning effort minimal for every call, because three models refuse none. max_tokens 8000. Rate-limit waits 30 and 90 seconds.
+
 
 ## 14. Known pitfalls
 
@@ -267,6 +268,8 @@ What a colleague would warn about. Shape faults are caught by code. Content faul
 | Hindsight: reasoning from what happened after the killing | Reader: the charge sheet's question, run review |
 | A judge treating an advocate's claim as fact | Reader: run review |
 | A boilerplate doubt that names no specific assumption | Reader: run review |
+| An open question (Q1 to Q6) stated as an agreed fact | Reader: run review. Seen in the first Version 1 run, JDG-B |
+| A fact ID cited for a reason it does not support | Reader: run review. Code checks only that the ID exists. Seen in the first Version 1 run, JDG-C |
 | Arguing whether Daenerys was good or evil | Prompt: the note to the judges in every judge prompt, run review |
 | Tests that confirm the code instead of the specification | Process: tests named after requirements, each new kind of test seen failing once |
 
@@ -280,3 +283,4 @@ The specification is a hypothesis. Each revision records what changed it.
 - 0.5, 28 Dec, after the Turn 05 review: allowed verdicts restricted to short labels, because a free-text verdict reached the model outside the data markers on a retry (R1, R24). Model IDs compared without spaces or case (R32). N3 restated, because a ceiling checked before each call can be exceeded by one call.
 - 0.6, 28 Dec, after the Turn 06 model probe: R35. All seven chosen models are reasoning models, and five returned empty replies because their reasoning used the whole token budget.
 - 0.7, 28 Dec, after the free-model probes: R36. The course key is spent, so the app runs on free models, whose providers answer 429 for a while and then work again.
+- 0.8, 28 Dec, after the live runs: D1 and D2 decided. Two reader pitfalls added from the review of the Version 1 judgments. N4 revised, because a trial on free models takes about 10 to 20 minutes.

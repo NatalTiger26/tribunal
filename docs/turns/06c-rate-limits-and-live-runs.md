@@ -54,12 +54,40 @@ First give me a plan, with every assumption you cannot verify. Wait for my appro
 
 ## 5. Plan
 
+Plan agent, DeepSeek V4.1 Flash 1214 Free: rate-limit detection (openai.RateLimitError or status code 429), up to two waited retries per call with every try recorded, a budget check before every try, a "waiting" event, rate_limit_waits in settings, and an injectable sleep so tests never wait. Approved as written. Assumptions 1 to 6 accepted, including that each call, the validation retry included, gets its own two rate-limit retries.
+
 ## 6. Execution
+
+Agent's end-of-turn report, summarised:
+
+- Modified: tribunal/settings.py, tribunal/pipeline.py, secrets.example.toml, tests/test_pipeline.py, tests/test_settings_loading.py, tests/pipeline_support.py.
+- uv run pytest: 301 passed.
+- Nine deliberate breaks, each run alone and each failing as intended: 429 then valid, three 429s, 404 retried by mistake, waits from settings, validation retry after a 429, waiting event, budget before retry, and two settings parsing breaks.
+- Not verified by design: real 429 handling against the service.
 
 ## 7. Verification
 
-```
-uv run pytest -v
-```
+- Ran uv run pytest in a clean environment: 301 passed. No break markers left. A 404 still fails at once.
+
+Live runs, all on OpenRouter :free models (cost $0):
+
+1. Version 1 on prime-intellect/intellect-4: failed. Three tries, all 429, with waits of 10 and 30 seconds. R36 behaved as specified. The provider stayed busy longer than the waits.
+2. Version 2: ADV-D1 done. ADV-D2 (recursive/flint-v1.1) failed twice with finish_reason "length" and empty content: 4000 output tokens spent on reasoning at effort "low".
+3. Settings changed from these runs, with no code change: REASONING_EFFORT "none" was refused with 400 by flint-v1.1, intellect-4 and glm-5.3 ("Reasoning is mandatory"), so the effort is "minimal" for every call (R35). MAX_TOKENS 8000. RATE_LIMIT_WAITS 20,60, later 30,90. Version 1 moved to nvidia/nemotron-3.5-lightning.
+4. Version 1 on nvidia/nemotron-3.5-lightning: completed. All seven participants on the first try. About 12 minutes in total. Stored as runs/reference/2026-12-28-1638-trb-js-001-v1.
+5. Version 2: three advocates done, ADV-P2 (google/gemma-4-26b-a4b-it) failed after three 429s. Gemma returned 429 in every probe and run, so it was dropped.
+6. Version 2 with a new arrangement: the four models that had passed reliably play the advocates, because an advocate failure stops the run while a judge failure leaves the other judges standing. ADV-D1 failed with APIConnectionError after 54 seconds. Not a 429, so it failed at once, as R16 says.
+7. Failed runs moved to runs/failed/, so runs/reference/ holds only complete runs. The Version 2 reference run is being re-run and goes in with its own commit.
+
+Review of the three Version 1 judgments against the five questions (facts from the agreed record, no hindsight, no advocate claim as fact, a specific doubt, nothing on whether Daenerys was good or evil). Read and agreed by me:
+
+- JDG-A, Duty and Right, NOT JUSTIFIED: passes all five.
+- JDG-B, Harm and Liberty, JUSTIFIED: states that the danger was imminent, that no authority could restrain Daenerys and that a trial was impossible, as facts. Those are open questions Q1 to Q3. Its prediction of further killing is not labelled as a guess. Finding.
+- JDG-C, Power and Responsibility, NOT JUSTIFIED: cites F5 for a point about collective judgment that F5 does not support. Finding.
+- The three judges disagree, though one model plays all of them.
+
+Findings for the spec: an open question treated as an agreed fact, and a fact ID cited for a reason it does not support. Both are reader checks, added to SPEC section 14. A trial on free models takes 10 to 20 minutes, so N4 is revised.
 
 ## 8. Outcome
+
+Rate-limit retries done. Version 1 reference run stored. D1 and D2 decided in SPEC 0.8. The Version 2 reference run follows in its own commit.

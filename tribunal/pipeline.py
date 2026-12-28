@@ -12,6 +12,8 @@ import time
 from collections.abc import Callable
 from typing import Literal
 
+from openai import RateLimitError
+
 from tribunal.charge import ADVOCATE_SLOTS, JUDGE_IDS, validate_charge_sheet
 from tribunal.llm import Client, Message, OpenRouterClient, Usage
 from tribunal.protocol import (
@@ -34,11 +36,13 @@ from tribunal.roles import (
 from tribunal.settings import PARTICIPANT_IDS, Settings, role_of
 from tribunal.validate import validate_advocate_output, validate_judge_output
 
-Event = Literal["running", "done", "failed"]
+Event = Literal["running", "waiting", "done", "failed"]
 ClientFor = Callable[[str], Client]
 OnEvent = Callable[[str, Event], None]
+Sleep = Callable[[float], None]
 
-MAX_ATTEMPTS = 2
+MAX_VALIDATION_ATTEMPTS = 2
+MAX_RATE_LIMIT_RETRIES = 2
 
 
 class _Budget:
@@ -112,6 +116,16 @@ def _describe(err: BaseException) -> str:
     return f"{type(err).__name__}: {detail}" if detail else type(err).__name__
 
 
+def _is_rate_limit(err: BaseException) -> bool:
+    """True for openai.RateLimitError or any error whose status code is 429 (R36)."""
+    if isinstance(err, RateLimitError):
+        return True
+    if getattr(err, "status_code", None) == 429:
+        return True
+    response = getattr(err, "response", None)
+    return getattr(response, "status_code", None) == 429
+
+
 def _run_participant(
     record: ParticipantRecord,
     messages: list[Message],
@@ -120,8 +134,10 @@ def _run_participant(
     client_for: ClientFor,
     budget: _Budget,
     on_event: OnEvent | None,
+    waits: tuple[float, float],
+    sleep: Sleep,
 ) -> str | None:
-    """Run one participant to "done", "failed" or "not_run". Returns the budget stop reason, if any."""
+    """Run one participant to "done", "failed" or "not_run". Returns the budget stop reason, if any (R15, R16, R36)."""
 
     def emit(state: Event) -> None:
         if on_event is not None:
@@ -129,76 +145,98 @@ def _run_participant(
 
     current = messages
     client: Client | None = None
-    for number in range(1, MAX_ATTEMPTS + 1):
-        stop = budget.stop_reason()
-        if stop is not None:
-            if number == 1:
-                record.status = "not_run"
-                record.failure_reason = f"Not run. {stop}"
-            else:
-                record.status = "failed"
-                record.failure_reason = f"The retry was not made. {stop}"
-                emit("failed")
-            return stop
-        if number == 1:
-            emit("running")
+    attempt_number = 1
+    for validation_round in range(1, MAX_VALIDATION_ATTEMPTS + 1):
+        problems: list[str] = []
+        for rate_try in range(MAX_RATE_LIMIT_RETRIES + 1):
+            stop = budget.stop_reason()
+            if stop is not None:
+                if not record.attempts:
+                    record.status = "not_run"
+                    record.failure_reason = f"Not run. {stop}"
+                else:
+                    record.status = "failed"
+                    record.failure_reason = f"The retry was not made. {stop}"
+                    emit("failed")
+                return stop
+            if client is None:
+                emit("running")
+                try:
+                    client = client_for(record.participant_id)
+                except Exception as err:
+                    record.status = "failed"
+                    record.failure_reason = f"No client could be created for this participant. {_describe(err)}"
+                    emit("failed")
+                    return None
+            assert client is not None
+            started = time.perf_counter()
             try:
-                client = client_for(record.participant_id)
+                result = client.complete(current)
             except Exception as err:
+                latency = time.perf_counter() - started
+                record.attempts.append(
+                    AttemptRecord(
+                        attempt_number,
+                        copy.deepcopy(current),
+                        None,
+                        [],
+                        latency,
+                        None,
+                        valid=False,
+                        error=_describe(err),
+                    )
+                )
+                attempt_number += 1
+                budget.add(None)
+                if _is_rate_limit(err) and rate_try < MAX_RATE_LIMIT_RETRIES:
+                    stop = budget.stop_reason()
+                    if stop is not None:
+                        record.status = "failed"
+                        record.failure_reason = f"The retry was not made. {stop}"
+                        emit("failed")
+                        return stop
+                    emit("waiting")
+                    sleep(waits[rate_try])
+                    continue
                 record.status = "failed"
-                record.failure_reason = f"No client could be created for this participant. {_describe(err)}"
+                if _is_rate_limit(err):
+                    record.failure_reason = (
+                        f"The model call failed after {MAX_RATE_LIMIT_RETRIES + 1} rate-limited tries. "
+                        f"{_describe(err)}"
+                    )
+                else:
+                    record.failure_reason = f"The model call failed. {_describe(err)}"
                 emit("failed")
                 return None
-        assert client is not None
-        started = time.perf_counter()
-        try:
-            result = client.complete(current)
-        except Exception as err:
             latency = time.perf_counter() - started
+            budget.add(result.usage)
+            parsed, problems = validator(result.text, sheet)
+            problems = list(problems)
+            if not result.text.strip() and result.finish_reason == "length":
+                problems.insert(
+                    0,
+                    'The model ran out of tokens before answering (finish_reason "length").',
+                )
             record.attempts.append(
                 AttemptRecord(
-                    number,
+                    attempt_number,
                     copy.deepcopy(current),
-                    None,
-                    [],
+                    result.text,
+                    problems,
                     latency,
-                    None,
-                    valid=False,
-                    error=_describe(err),
+                    result.usage,
+                    valid=not problems,
+                    finish_reason=result.finish_reason,
                 )
             )
-            budget.add(None)
-            record.status = "failed"
-            record.failure_reason = f"The model call failed. {_describe(err)}"
-            emit("failed")
-            return None
-        latency = time.perf_counter() - started
-        budget.add(result.usage)
-        parsed, problems = validator(result.text, sheet)
-        problems = list(problems)
-        if not result.text.strip() and result.finish_reason == "length":
-            problems.insert(
-                0,
-                'The model ran out of tokens before answering (finish_reason "length").',
-            )
-        record.attempts.append(
-            AttemptRecord(
-                number,
-                copy.deepcopy(current),
-                result.text,
-                problems,
-                latency,
-                result.usage,
-                valid=not problems,
-                finish_reason=result.finish_reason,
-            )
-        )
-        if not problems:
-            record.status = "done"
-            record.parsed_output = parsed
-            emit("done")
-            return None
-        if number < MAX_ATTEMPTS:
+            attempt_number += 1
+            if not problems:
+                record.status = "done"
+                record.parsed_output = parsed
+                emit("done")
+                return None
+            break
+        if validation_round < MAX_VALIDATION_ATTEMPTS:
             current = build_retry_messages(messages, problems)
     record.status = "failed"
     record.failure_reason = "The output failed validation after the retry. " + " ".join(problems)
@@ -217,6 +255,7 @@ def run_trial(
     client_for: ClientFor,
     settings: Settings,
     on_event: OnEvent | None = None,
+    sleep: Sleep = time.sleep,
 ) -> Protocol:
     """Run one whole trial and return its protocol. A refused or failed run is still a protocol."""
     problems = list(settings.check_version(version))
@@ -270,6 +309,8 @@ def run_trial(
             client_for,
             budget,
             on_event,
+            settings.rate_limit_waits,
+            sleep,
         )
         if record.status != "done":
             reason = stopped or record.failure_reason
@@ -290,6 +331,8 @@ def run_trial(
             client_for,
             budget,
             on_event,
+            settings.rate_limit_waits,
+            sleep,
         )
         if stopped is not None:
             protocol.failure_reason = f"The run stopped before every judge ruled. {stopped}"

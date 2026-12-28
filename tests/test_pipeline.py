@@ -4,6 +4,7 @@ import json
 import re
 
 import pytest
+from openai import RateLimitError
 
 from pipeline_support import (
     ADVOCATES,
@@ -33,6 +34,17 @@ def bad_advocate(slot: str) -> str:
 
 def bad_judge(judge: str) -> str:
     return judge_output(judge, verdict="MAYBE")
+
+
+class _StatusError(Exception):
+    def __init__(self, status_code: int, message: str = "provider returned error") -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class _RateLimit(RateLimitError):
+    def __init__(self, message: str = "provider returned error") -> None:
+        Exception.__init__(self, message)
 
 
 def responses_with_every_retry() -> list[str]:
@@ -524,3 +536,128 @@ def test_r35_the_finish_reason_is_recorded_on_every_attempt_in_json_and_markdown
     markdown = protocol.to_markdown()
     section = markdown.split("### ADV-D1")[1].split("### ADV-D2")[0]
     assert "- Finish reason: 'length'" in section
+
+
+# ---- R36, R16, R21, R29: rate-limit retries --------------------------------
+
+
+def test_r36_a_429_then_a_valid_output_keeps_both_attempts_and_finishes() -> None:
+    slept: list[float] = []
+    protocol, recorder = run(raise_on={0: _RateLimit("busy")}, sleep=slept.append)
+    record = protocol.participant("ADV-D1")
+    assert record.status == "done"
+    assert record.parsed_output is not None
+    assert len(record.attempts) == 2
+    failed, good = record.attempts
+    assert failed.number == 1
+    assert failed.valid is False
+    assert failed.raw_text is None and failed.usage is None
+    assert "RateLimit" in failed.error and "busy" in failed.error
+    assert good.number == 2
+    assert good.valid is True and good.error is None
+    assert "MARKER-ADV-D1-UNIQUE" in good.raw_text
+    assert len(recorder.calls_of("ADV-D1")) == 2
+    assert protocol.status == "completed"
+    assert slept == [10.0]
+
+
+def test_r36_three_rate_limits_fail_with_three_attempts() -> None:
+    slept: list[float] = []
+    protocol, recorder = run(
+        raise_on={
+            0: _RateLimit("busy one"),
+            1: _StatusError(429, "busy two"),
+            2: _RateLimit("busy three"),
+        },
+        sleep=slept.append,
+    )
+    record = protocol.participant("ADV-D1")
+    assert record.status == "failed"
+    assert record.parsed_output is None
+    assert len(record.attempts) == 3
+    assert [attempt.number for attempt in record.attempts] == [1, 2, 3]
+    assert all(attempt.valid is False for attempt in record.attempts)
+    assert all(attempt.raw_text is None and attempt.usage is None for attempt in record.attempts)
+    assert all(attempt.error for attempt in record.attempts)
+    assert "3 rate-limited tries" in record.failure_reason
+    assert len(recorder.calls_of("ADV-D1")) == 3
+    assert all(protocol.participant(pid).status == "not_run" for pid in ("ADV-D2", "ADV-P1", "ADV-P2", *JUDGES))
+    assert slept == [10.0, 30.0]
+
+
+def test_r36_a_404_fails_at_once_with_no_wait() -> None:
+    slept: list[float] = []
+    protocol, recorder = run(
+        raise_on={0: _StatusError(404, "HTTP 404 Not Found")},
+        sleep=slept.append,
+    )
+    record = protocol.participant("ADV-D1")
+    assert record.status == "failed"
+    assert len(record.attempts) == 1
+    assert "HTTP 404 Not Found" in record.attempts[0].error
+    assert slept == []
+    assert len(recorder.calls_of("ADV-D1")) == 1
+    assert protocol.status == "failed"
+
+
+def test_r36_waits_from_settings_reach_sleep_in_order() -> None:
+    slept: list[float] = []
+    settings = make_settings(rate_limit_waits=(0.25, 4.5))
+    run(
+        settings=settings,
+        raise_on={0: _RateLimit("busy"), 1: _StatusError(429), 2: _RateLimit("busy")},
+        sleep=slept.append,
+    )
+    assert slept == [0.25, 4.5]
+
+
+def test_r36_rate_limit_then_invalid_output_still_gets_validation_retry() -> None:
+    slept: list[float] = []
+    bad = bad_advocate("ADV-D1")
+    protocol, recorder = run(
+        responses=[bad, *good_responses()],
+        raise_on={0: _RateLimit("busy")},
+        sleep=slept.append,
+    )
+    record = protocol.participant("ADV-D1")
+    assert record.status == "done"
+    assert record.parsed_output is not None
+    assert len(record.attempts) == 3
+    failed, invalid, good = record.attempts
+    assert failed.number == 1 and failed.error and failed.raw_text is None
+    assert invalid.number == 2 and invalid.raw_text == bad and invalid.problems and invalid.error is None
+    assert good.number == 3 and good.valid is True and good.problems == []
+    calls = recorder.calls_of("ADV-D1")
+    assert len(calls) == 3
+    assert invalid.problems[0] in calls[2].messages[1]["content"]
+    assert protocol.status == "completed"
+    assert slept == [10.0]
+
+
+def test_r36_waiting_reaches_on_event() -> None:
+    events: list[tuple[str, str]] = []
+    run(
+        raise_on={0: _RateLimit("busy")},
+        on_event=lambda who, state: events.append((who, state)),
+        sleep=lambda seconds: None,
+    )
+    assert [state for who, state in events if who == "ADV-D1"] == ["running", "waiting", "done"]
+
+
+def test_r36_budget_is_checked_before_a_rate_limit_retry() -> None:
+    slept: list[float] = []
+    settings = make_settings(max_run_tokens=50_000)
+    usages = [Usage(60_000, 0, cost=0.01), *[Usage(1, 1, cost=0.0) for _ in range(6)]]
+    protocol, recorder = run(
+        settings=settings,
+        usages=usages,
+        raise_on={1: _RateLimit("busy")},
+        sleep=slept.append,
+    )
+    record = protocol.participant("ADV-D2")
+    assert record.status == "failed"
+    assert len(record.attempts) == 1
+    assert len(recorder.calls) == 2
+    assert slept == []
+    assert "retry was not made" in record.failure_reason
+    assert protocol.status == "failed"
