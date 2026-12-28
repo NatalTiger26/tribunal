@@ -1,6 +1,6 @@
 # Turn 09: final README
 
-Date:
+Date: 2026-12-28
 
 ## 1. Intent
 
@@ -8,44 +8,48 @@ Let the grader find, run and check everything from the README alone: the live ad
 
 ## 2. Specification
 
-SPEC section 11. Serves DoD6.
+SPEC section 11, N4. Serves DoD6.
 
 ## 3. Context
 
-- Live address: from Turn 08, section 8.
+- Live address: https://tribunal-trb-js-001.streamlit.app/ (Turn 08).
+- Models are paid OpenRouter models on the author's own key with a $2 credit limit (D1 revised, SPEC 0.10). A trial takes a few minutes and costs under a cent.
+- The screen still says "A trial on free models takes about 10 to 20 minutes." (app.py, LIVE_TRIAL_TIME_NOTE). SPEC N4 now says a few minutes, up to about 20 when a provider is busy.
 - The access code is never written in the repository. The README says to ask the author.
 - My own close-out edits to SPEC.md, AGENTS.md and AUDIT.md happen after this turn, by hand.
 
 ## 4. Prompt
 
-Replace `<LIVE URL>` with the real address before committing this file.
-
 ```
-Read AGENTS.md, README.md, SPEC.md sections 2, 11 and 13, and docs/AUDIT.md.
+Read AGENTS.md, README.md, SPEC.md sections 2, 6, 11, 13 and 14, and docs/AUDIT.md.
 
-Turn 09: final README. Requirement: SPEC section 11, DoD6. Edit README.md only.
+Turn 09: final README and one screen text. Requirements: SPEC section 11, DoD6, N4.
 
-1. Put the live app address <LIVE URL> near the top.
-2. Add "Using the app": the two versions (one model for all seven participants, or seven different models) and how to choose one, the stored reference run of each version, that live trials need an access code available from the author, and how to upload a charge sheet, with case/trb-js-001.json as the example of the format.
-3. Update "Running the app" for local use: copy secrets.example.toml to .streamlit/secrets.toml, fill it in, then uv run streamlit run app.py. Every command in a fenced bash block.
-4. Add "Checking the definition of done": a table with each DoD line from SPEC section 2, where it is implemented, and the test or manual check that proves it. Name real test files.
-5. Update "Project structure" and "Status" to the final state. Run uv run pytest and state the real count.
-6. Keep the style: short plain sentences, no semicolons, no em dashes, no emojis, no badges.
+1. app.py: change LIVE_TRIAL_TIME_NOTE to "A trial usually takes a few minutes, and up to about 20 minutes when a provider is busy." Update any test that checks the old text. Change nothing else in app.py.
+2. README.md: put the live app address https://tribunal-trb-js-001.streamlit.app/ near the top.
+3. README.md: add "Using the app": the two versions (one model for all seven participants, or seven different models) and how to choose one, the stored reference run of each version shown by default, that live trials need an access code available from the author, and how to upload a charge sheet, with case/trb-js-001.json as the example of the format. Say that a trial takes a few minutes and that each run shows its own cost.
+4. README.md: "Models and cost": the models of each version from SPEC D1, that they are paid OpenRouter models on a key with a hard credit limit, and that free models were tried first and failed (point to docs/turns/08-deploy.md). Add one sentence that a judge's verdict can differ between runs on the same model, so one run per version shows the difference between the versions without explaining it.
+5. README.md: replace "Configuration" and "Running the app" for local use: copy secrets.example.toml to .streamlit/secrets.toml, fill in the key and the access code, then uv run streamlit run app.py. Every command in a fenced bash block.
+6. README.md: add "Checking the definition of done": a table with each DoD line from SPEC section 2, where it is implemented, and the test or manual check that proves it. Name real test files and real turn files.
+7. README.md: add "How it was built": built by directing OpenCode, one turn file per turn in docs/turns/, the log in docs/AUDIT.md, the context file AGENTS.md, and the lessons in docs/LESSONS.md.
+8. README.md: update "Running the tests", "Project structure" and "Status" to the final state. Run uv run pytest and state the real count.
+9. Keep the style: short plain sentences, no semicolons, no em dashes, no emojis, no badges.
 
-Do not touch any other file. Do not write the access code anywhere.
+Do not touch any other file. Do not write the access code or any key anywhere. Make no live model call.
 
 First give me a plan, with every assumption you cannot verify. Wait for my approval.
 ```
 
 ## Manual close-out after the agent finishes (I do these)
 
-1. SPEC.md: version 1.0, status final. Section 13 lists D1 and D2 as decided. Section 15 has a line for 1.0 that names what the live runs changed.
+1. SPEC.md: version 1.0, status final. Section 13 lists D1 to D7 as decided. Section 15 has a line for 1.0 that names what the live runs changed.
 2. AGENTS.md: "Current state" lists every turn. The decisions log is complete.
 3. docs/AUDIT.md: one row per turn, with every prompt and result commit hash.
 4. `uv run pytest -v`, all pass.
 5. `grep -rn "sk-or" --exclude-dir=.venv .` finds only the prefix in the no-secrets test. `git status` shows no secrets file.
-6. Open the live app once more.
-7. On the course page, fill in both the repository link and the live address, then "Save and run the check".
+6. Open the live app once more after the push, and check the new time text.
+7. Email the access code to Prof. Gorsky privately, so he can run a live trial.
+8. On the course page, fill in both the repository link and the live address, then "Save and run the check".
 
 ## 5. Plan
 
