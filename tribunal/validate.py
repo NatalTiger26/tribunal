@@ -139,10 +139,9 @@ def validate_judge_output(raw: str, sheet: dict) -> tuple[dict | None, list[str]
     if "verdict" not in data:
         problems.append("The field 'verdict' is missing.")
     elif not isinstance(data["verdict"], str) or data["verdict"] not in allowed:
-        shown = " or ".join(f"'{v}'" for v in allowed)
         problems.append(
-            f"The field 'verdict' is {json.dumps(data['verdict'])}. It must be exactly {shown}, "
-            "with the same letters and spacing."
+            f"The field 'verdict' is {json.dumps(data['verdict'])}. It must be exactly one of the "
+            "two allowed verdicts from the charge sheet, with the same letters and spacing."
         )
     _check_text(data, "principle", "principle", problems)
     _check_items(data, "reasons", "reason", fact_ids, problems, at_least=MIN_REASONS)

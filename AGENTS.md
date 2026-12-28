@@ -86,6 +86,7 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 - Turn 03: tribunal/validate.py with one fixture per failure rule. Fenced JSON is rejected by design.
 - Turn 04: role files in case/ and prompts/, tribunal/roles.py builds every prompt, scripts/pre-commit runs the tests and a key scan.
 - Turn 05: tribunal/settings.py, pipeline.py and protocol.py. Both versions, retries, failure handling, budget ceiling. Review findings open for Turn 05b.
+- Turn 05b: review findings fixed. Verdict labels restricted, model IDs compared without spaces or case, make_client_for builds every client from settings, explicit valid flag per attempt.
 
 ## Decisions log
 
@@ -103,4 +104,5 @@ Each entry says what was decided and why, on the day it was decided.
 - 2026-12-27: Calls run one at a time, not in parallel. Tests stay deterministic and the progress display stays simple. A trial still finishes in a few minutes.
 - 2026-12-28: Two versions, from the teacher's updated asset pack. Version 1 uses one model for all seven participants. Version 2 uses seven different models, from different providers where possible. Everything else stays identical, so the versions can be compared fairly.
 - 2026-12-28: A one-line CLAUDE.md imports this file, so tools that read CLAUDE.md get the same rules (Session 6).
+- 2026-12-28: OpenCode runs on DeepSeek V4 Flash Latest from Turn 05b on. The key used for OpenCode was nearly spent, and the project spends no new money.
 - Open: D1 (the Version 1 model and the seven Version 2 models) and D2 (temperature per role), to be decided from the first live runs.

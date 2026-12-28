@@ -35,6 +35,7 @@ class AttemptRecord:
     problems: list[str]
     latency_seconds: float
     usage: Usage | None
+    valid: bool
     error: str | None = None
 
 
@@ -119,6 +120,20 @@ class Protocol:
                 raise ProtocolError(
                     f"{record.participant_id} did not finish, but the stored run holds a parsed output for it."
                 )
+            if record.status == "done" and record.parsed_output is None:
+                raise ProtocolError(
+                    f"{record.participant_id} is recorded as done, but the stored run holds no parsed output for it."
+                )
+        allowed = self.charge_sheet.get("allowed_verdicts")
+        if isinstance(allowed, list):
+            for record in self.participants:
+                if record.role == "judge" and record.status == "done":
+                    verdict = (record.parsed_output or {}).get("verdict")
+                    if verdict not in allowed:
+                        raise ProtocolError(
+                            f"{record.participant_id} is recorded as done with the verdict {verdict!r}, "
+                            "which is not one of the charge sheet's allowed verdicts."
+                        )
 
     def to_markdown(self) -> str:
         return _markdown(self)
@@ -136,6 +151,7 @@ def _participant_from_dict(data: dict) -> ParticipantRecord:
                 problems=list(raw["problems"]),
                 latency_seconds=raw["latency_seconds"],
                 usage=Usage(**usage) if usage is not None else None,
+                valid=raw["valid"],
                 error=raw["error"],
             )
         )

@@ -28,6 +28,8 @@ REQUIRED_LIST_FIELDS = {
 OPTIONAL_FIELDS = ("advocates", "judge_questions", "note_to_judges")
 
 MAX_SUBMISSION_CHARS = 50_000
+MAX_VERDICT_LENGTH = 30
+VERDICT_ALLOWED_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- ")
 
 ADVOCATE_SLOTS = {
     "ADV-D1": "defence",
@@ -114,6 +116,21 @@ def _check_verdicts(sheet: dict) -> list[str]:
         ]
     if not all(_is_text(v) for v in verdicts):
         return ["The field 'allowed_verdicts' must hold two non-empty strings."]
+    problems: list[str] = []
+    for position, verdict in enumerate(verdicts, start=1):
+        if len(verdict) > MAX_VERDICT_LENGTH:
+            problems.append(
+                f"Verdict {position}, '{verdict}', is {len(verdict)} characters long. "
+                f"A verdict must be at most {MAX_VERDICT_LENGTH} characters."
+            )
+        bad = sorted({char for char in verdict if char not in VERDICT_ALLOWED_CHARS})
+        if bad:
+            problems.append(
+                f"Verdict {position}, '{verdict}', holds '{''.join(bad)}', which is not allowed. "
+                "A verdict may hold only capital letters, digits, spaces and hyphens."
+            )
+    if problems:
+        return problems
     if verdicts[0] == verdicts[1]:
         return ["The two verdicts in 'allowed_verdicts' must be different from each other."]
     return []

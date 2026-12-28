@@ -175,6 +175,39 @@ def test_r22_a_stored_run_with_a_parsed_output_on_a_failed_participant_is_refuse
         Protocol.from_json(json.dumps(data))
 
 
+def test_r17_r22_each_attempt_in_the_json_carries_an_explicit_valid_flag() -> None:
+    protocol, _ = partial_run()
+    data = json.loads(protocol.to_json())
+    flags = [
+        attempt["valid"]
+        for participant in data["participants"]
+        for attempt in participant["attempts"]
+    ]
+    assert flags and all(isinstance(flag, bool) for flag in flags)
+    jdg_b = next(p for p in data["participants"] if p["participant_id"] == "JDG-B")
+    assert [a["valid"] for a in jdg_b["attempts"]] == [False, False]
+    jdg_c = next(p for p in data["participants"] if p["participant_id"] == "JDG-C")
+    assert [a["valid"] for a in jdg_c["attempts"]] == [False, True]
+
+
+def test_r22_from_json_refuses_a_done_participant_that_has_no_parsed_output() -> None:
+    protocol, _ = run()
+    data = json.loads(protocol.to_json())
+    advocate = next(p for p in data["participants"] if p["participant_id"] == "ADV-D1")
+    advocate["parsed_output"] = None
+    with pytest.raises(ProtocolError, match="ADV-D1"):
+        Protocol.from_json(json.dumps(data))
+
+
+def test_r22_from_json_refuses_a_done_judge_whose_verdict_is_not_allowed() -> None:
+    protocol, _ = run()
+    data = json.loads(protocol.to_json())
+    judge = next(p for p in data["participants"] if p["participant_id"] == "JDG-A")
+    judge["parsed_output"]["verdict"] = "MAYBE"
+    with pytest.raises(ProtocolError, match="JDG-A"):
+        Protocol.from_json(json.dumps(data))
+
+
 @pytest.mark.parametrize(
     "mutate",
     [

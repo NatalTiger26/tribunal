@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Literal
 
 from tribunal.charge import ADVOCATE_SLOTS, JUDGE_IDS, validate_charge_sheet
-from tribunal.llm import Client, Message, Usage
+from tribunal.llm import Client, Message, OpenRouterClient, Usage
 from tribunal.protocol import (
     AttemptRecord,
     ParticipantRecord,
@@ -70,6 +70,27 @@ class _Budget:
                 f"{self._settings.max_run_tokens:,} tokens (used {self.tokens:,}), so it was stopped."
             )
         return None
+
+
+def make_client_for(settings: Settings, version: int) -> ClientFor:
+    """A client_for for run_trial: one OpenRouterClient per participant (R21, R34).
+
+    Each client is built from the same settings the protocol records - the model
+    of that participant, its temperature, and the run's timeout and max_tokens -
+    so the recorded model and temperature are the ones used.
+    """
+
+    models = settings.models_for(version)
+
+    def client_for(participant_id: str) -> Client:
+        return OpenRouterClient(
+            model=models[participant_id],
+            temperature=settings.temperature_for(participant_id),
+            timeout=settings.timeout_seconds,
+            max_tokens=settings.max_tokens,
+        )
+
+    return client_for
 
 
 def _new_participant(participant_id: str, model: str) -> ParticipantRecord:
@@ -131,7 +152,16 @@ def _run_participant(
         except Exception as err:
             latency = time.perf_counter() - started
             record.attempts.append(
-                AttemptRecord(number, copy.deepcopy(current), None, [], latency, None, error=_describe(err))
+                AttemptRecord(
+                    number,
+                    copy.deepcopy(current),
+                    None,
+                    [],
+                    latency,
+                    None,
+                    valid=False,
+                    error=_describe(err),
+                )
             )
             budget.add(None)
             record.status = "failed"
@@ -142,7 +172,15 @@ def _run_participant(
         budget.add(result.usage)
         parsed, problems = validator(result.text, sheet)
         record.attempts.append(
-            AttemptRecord(number, copy.deepcopy(current), result.text, list(problems), latency, result.usage)
+            AttemptRecord(
+                number,
+                copy.deepcopy(current),
+                result.text,
+                list(problems),
+                latency,
+                result.usage,
+                valid=not problems,
+            )
         )
         if not problems:
             record.status = "done"

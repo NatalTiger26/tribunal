@@ -47,6 +47,29 @@ def test_r32_a_participant_without_a_model_is_reported() -> None:
     assert any("ADV-P1" in p and "no model" in p for p in problems)
 
 
+def test_r32_a_model_id_with_leading_or_trailing_spaces_is_reported() -> None:
+    models = dict(make_settings().version_2_models)
+    models["JDG-A"] = " vendor/model-5 "
+    problems = make_settings(version_2_models=models).check_version(2)
+    assert any("JDG-A" in p and "space" in p and "vendor/model-5" in p for p in problems)
+
+
+def test_r32_the_version_1_model_with_leading_or_trailing_spaces_is_reported() -> None:
+    problems = make_settings(version_1_model=" vendor/solo ").check_version(1)
+    assert any("space" in p and "vendor/solo" in p for p in problems)
+
+
+def test_r32_duplicate_models_are_compared_without_regard_to_case() -> None:
+    models = dict(make_settings().version_2_models)
+    models["JDG-C"] = models["ADV-D1"].upper()
+    problems = make_settings(version_2_models=models).check_version(2)
+    duplicates = [p for p in problems if "more than one participant" in p]
+    assert len(duplicates) == 1
+    assert "ADV-D1" in duplicates[0] and "JDG-C" in duplicates[0]
+    assert models["ADV-D1"] in duplicates[0] and models["JDG-C"] in duplicates[0]
+    assert "without regard to case" in duplicates[0]
+
+
 def test_r32_a_model_for_an_unknown_participant_is_reported() -> None:
     models = {**make_settings().version_2_models, "JDG-D": "vendor/extra"}
     assert any("JDG-D" in p for p in make_settings(version_2_models=models).check_version(2))

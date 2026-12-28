@@ -57,23 +57,47 @@ class Settings:
         if isinstance(version, bool) or version not in VERSIONS:
             return [f"'{version}' is not a version. The versions are 1 and 2."]
         if version == 1:
-            if not self.version_1_model.strip():
+            model = self.version_1_model
+            if not model.strip():
                 return ["Version 1 has no model configured."]
+            if model != model.strip():
+                return [
+                    f"Version 1 has the model '{model}', and it starts or ends with a space. "
+                    "A model ID may not have leading or trailing spaces."
+                ]
             return []
         problems: list[str] = []
         for unknown in sorted(set(self.version_2_models) - set(PARTICIPANT_IDS)):
             problems.append(f"Version 2 has a model for '{unknown}', which is not one of the seven participants.")
         users: dict[str, list[str]] = defaultdict(list)
+        spellings: dict[str, list[str]] = defaultdict(list)
         for participant in PARTICIPANT_IDS:
             model = self.version_2_models.get(participant, "")
             if not isinstance(model, str) or not model.strip():
                 problems.append(f"Version 2 has no model for {participant}.")
-            else:
-                users[model].append(participant)
-        for model, participants in users.items():
-            if len(participants) > 1:
+                continue
+            if model != model.strip():
                 problems.append(
-                    f"Version 2 uses the model '{model}' for more than one participant ({', '.join(participants)}). "
-                    "Each of the seven participants needs a different model."
+                    f"Version 2 has the model '{model}' for {participant}, and it starts or ends with a space. "
+                    "A model ID may not have leading or trailing spaces."
+                )
+            key = model.strip().casefold()
+            users[key].append(participant)
+            if model not in spellings[key]:
+                spellings[key].append(model)
+        for key, participants in users.items():
+            if len(participants) <= 1:
+                continue
+            if len(spellings[key]) == 1:
+                problems.append(
+                    f"Version 2 uses the model '{spellings[key][0]}' for more than one participant "
+                    f"({', '.join(participants)}). Each of the seven participants needs a different model."
+                )
+            else:
+                names = " and ".join(f"'{m}'" for m in spellings[key])
+                problems.append(
+                    f"Version 2 uses the models {names} for more than one participant "
+                    f"({', '.join(participants)}). Model IDs are compared without regard to case, "
+                    "so each of the seven participants needs a different model."
                 )
         return problems

@@ -16,7 +16,8 @@ from pipeline_support import (
     run,
     without_blocks,
 )
-from tribunal.llm import Usage
+from tribunal import pipeline as pipeline_module
+from tribunal.llm import CompletionResult, Usage
 from tribunal.pipeline import run_trial
 from tribunal.roles import BEGIN_MARKER
 from tribunal.settings import PARTICIPANT_IDS
@@ -239,6 +240,29 @@ def test_r24_text_in_the_charge_sheet_stays_inside_the_data_markers_and_obeying_
     assert protocol.status == "partial"
 
 
+def test_r24_no_retry_message_holds_charge_sheet_text_outside_the_data_markers() -> None:
+    sheet = load_sheet()
+    responses = [
+        *[advocate_output(slot) for slot in ADVOCATES],
+        judge_output("JDG-A"),
+        bad_judge("JDG-B"),
+        judge_output("JDG-B"),
+        judge_output("JDG-C"),
+    ]
+    protocol, recorder = run(responses=responses, sheet=sheet)
+    assert protocol.status == "completed"
+    assert protocol.participant("JDG-B").status == "done", "the retry did not happen, so the test would prove nothing"
+    for judge in JUDGES:
+        calls = recorder.calls_of(judge)
+        if len(calls) < 2:
+            continue
+        outside = without_blocks(calls[1].messages[1]["content"])
+        for verdict in sheet["allowed_verdicts"]:
+            assert verdict not in outside, f"allowed verdict '{verdict}' reached the {judge} retry unmarked"
+        for field in ("source", "question", "what_happened"):
+            assert sheet[field].strip() not in outside, f"charge sheet text from '{field}' reached the {judge} retry unmarked"
+
+
 # ---- R29 -------------------------------------------------------------------
 
 
@@ -337,6 +361,58 @@ def test_r33_with_the_same_canned_outputs_both_versions_send_identical_messages(
     assert one.status == two.status == "completed"
     assert [p.parsed_output for p in one.participants] == [p.parsed_output for p in two.participants]
     assert {c.model for c in rec_one.calls} != {c.model for c in rec_two.calls}
+
+
+# ---- R21, R34: the client factory ------------------------------------------
+
+
+def test_r21_r34_make_client_for_builds_each_client_from_the_settings_that_are_recorded(monkeypatch) -> None:
+    created: list[tuple[str, float, float | None, int | None]] = []
+
+    class RecordingClient:
+        def __init__(self, model, temperature, timeout=None, max_tokens=None):
+            created.append((model, temperature, timeout, max_tokens))
+
+        def complete(self, messages):
+            raise AssertionError("constructing clients must not call the model")
+
+    monkeypatch.setattr(pipeline_module, "OpenRouterClient", RecordingClient)
+    settings = make_settings(timeout_seconds=12.5, max_tokens=777)
+    client_for = pipeline_module.make_client_for(settings, 2)
+    for participant_id in PARTICIPANT_IDS:
+        client_for(participant_id)
+    expected = [
+        (
+            settings.models_for(2)[participant_id],
+            settings.temperature_for(participant_id),
+            settings.timeout_seconds,
+            settings.max_tokens,
+        )
+        for participant_id in PARTICIPANT_IDS
+    ]
+    assert created == expected
+
+
+def test_r34_a_trial_run_with_make_client_for_records_the_models_the_clients_were_given(monkeypatch) -> None:
+    created: list[tuple[str, float, float | None, int | None]] = []
+    responses = iter(good_responses())
+
+    class ServingClient:
+        def __init__(self, model, temperature, timeout=None, max_tokens=None):
+            created.append((model, temperature, timeout, max_tokens))
+
+        def complete(self, messages):
+            return CompletionResult(text=next(responses), usage=Usage(10, 10))
+
+    monkeypatch.setattr(pipeline_module, "OpenRouterClient", ServingClient)
+    settings = make_settings()
+    protocol = run_trial(load_sheet(), 2, pipeline_module.make_client_for(settings, 2), settings)
+    assert protocol.status == "completed"
+    models_used = [settings.models_for(2)[pid] for pid in PARTICIPANT_IDS]
+    assert [c[0] for c in created] == models_used
+    assert [c[1] for c in created] == [settings.temperature_for(pid) for pid in PARTICIPANT_IDS]
+    assert all(c[2] == settings.timeout_seconds and c[3] == settings.max_tokens for c in created)
+    assert [r.model for r in protocol.participants] == models_used
 
 
 # ---- R3 (no call for an invalid sheet) -------------------------------------

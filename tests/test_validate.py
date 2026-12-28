@@ -177,7 +177,7 @@ def test_r14_verdict_in_wrong_case_fails(sheet: dict) -> None:
     assert_fails(
         validate_judge_output(fixture("judge_verdict_wrong_case.json"), sheet),
         "'verdict' is \"Justified\"",
-        "'JUSTIFIED'",
+        "two allowed verdicts",
     )
 
 
@@ -185,8 +185,15 @@ def test_r14_verdict_not_in_allowed_list_fails(sheet: dict) -> None:
     assert_fails(
         validate_judge_output(fixture("judge_verdict_not_allowed.json"), sheet),
         "'verdict' is \"GUILTY\"",
-        "'NOT JUSTIFIED'",
+        "two allowed verdicts",
     )
+
+
+def test_r24_the_verdict_problem_never_quotes_the_sheets_allowed_verdicts(sheet: dict) -> None:
+    _, problems = validate_judge_output(fixture("judge_verdict_not_allowed.json"), sheet)
+    joined = " ".join(problems)
+    for verdict in sheet["allowed_verdicts"]:
+        assert verdict not in joined
 
 
 def test_r14_both_allowed_verdicts_pass(sheet: dict) -> None:
@@ -201,7 +208,11 @@ def test_r14_both_allowed_verdicts_pass(sheet: dict) -> None:
 
 def test_r14_verdicts_come_from_the_charge_sheet_not_from_the_code(sheet: dict) -> None:
     sheet["allowed_verdicts"] = ["GUILTY", "NOT GUILTY"]
-    assert_fails(validate_judge_output(fixture("judge_valid.json"), sheet), "'GUILTY'", "'NOT GUILTY'")
+    assert_fails(
+        validate_judge_output(fixture("judge_valid.json"), sheet),
+        "'verdict' is \"JUSTIFIED\"",
+        "two allowed verdicts",
+    )
     data = json.loads(fixture("judge_valid.json"))
     data["verdict"] = "NOT GUILTY"
     parsed, problems = validate_judge_output(json.dumps(data), sheet)
