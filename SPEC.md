@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.6 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
+Version 0.7 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -168,6 +168,7 @@ Five actions only: choose or upload a charge sheet, choose the version, enter th
 - **R26** The real client calls OpenRouter's OpenAI-compatible API. API key, the Version 1 model, the seven Version 2 models and the temperature per role come from environment variables or Streamlit secrets. None appear in the repository.
 - **R27** A fake client exists for tests. It returns canned responses and records every call.
 - **R35** Every call sends the same reasoning effort, read from settings, default low, in both versions. Reasoning tokens count against max_tokens, so max_tokens leaves room for reasoning and the answer. A reply that ran out of tokens before answering is a failed attempt with that reason.
+- **R36** A rate-limit error (HTTP 429) from the provider is waited out and the call is tried again, at most twice, with waits read from settings (default 10 and 30 seconds). Every try is recorded in the protocol as its own attempt with its error. These tries are separate from the one validation retry of R15. After the last try the participant fails as in R16. Other errors still fail at once.
 
 ## 9. Budget and cost
 
@@ -278,3 +279,4 @@ The specification is a hypothesis. Each revision records what changed it.
 - 0.4, 28 Dec: two versions (R31 to R34) from the teacher's updated asset pack. Purpose, user, stakeholders, problem statement and known pitfalls from Sessions 5 to 9. The note to the judges reaches every judge.
 - 0.5, 28 Dec, after the Turn 05 review: allowed verdicts restricted to short labels, because a free-text verdict reached the model outside the data markers on a retry (R1, R24). Model IDs compared without spaces or case (R32). N3 restated, because a ceiling checked before each call can be exceeded by one call.
 - 0.6, 28 Dec, after the Turn 06 model probe: R35. All seven chosen models are reasoning models, and five returned empty replies because their reasoning used the whole token budget.
+- 0.7, 28 Dec, after the free-model probes: R36. The course key is spent, so the app runs on free models, whose providers answer 429 for a while and then work again.
