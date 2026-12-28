@@ -1,6 +1,6 @@
 # Tribunal: Specification
 
-Version 0.9 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
+Version 0.10 · Default case TRB-JS-001 (the Jon Snow case) · Status: in build
 
 `docs/asset-pack.md` is the source of truth for the default case: the charge sheet, the advocate profiles and the judge profiles. This spec says how the software uses that material. If the two disagree, the asset pack wins and this spec gets fixed.
 
@@ -200,7 +200,7 @@ Non-functional requirements, with the ISO/IEC 25010 quality each protects:
 - **N1** Secrets never enter git. `.env` and `.streamlit/secrets.toml` are ignored. (Security)
 - **N2** Tests make no network calls. (Maintainability)
 - **N3** A run stops before any further call once it reaches the per-run ceiling. It can exceed the ceiling by at most one call, and max_tokens bounds that call. (Performance efficiency, Safety)
-- **N4** A trial on free models takes about 10 to 20 minutes. Progress is shown for every participant throughout, including waits for a busy provider. (Interaction capability)
+- **N4** A trial takes a few minutes, and up to about 20 minutes when a provider is busy. Progress is shown for every participant throughout, including waits for a busy provider. (Interaction capability)
 
 ## 11. Deployment and documentation
 
@@ -249,7 +249,7 @@ Decided on 2026-12-28:
 
 Decided on 2026-12-28 from the live runs (Turns 06 to 06c):
 
-- **D1** Models. The course key is spent, so every model is an OpenRouter :free model. Version 1: nvidia/nemotron-3.5-lightning. Version 2 advocates: nemotron-3.5-lightning, recursive/flint-v1.1, nemotron-3-nano-omni-30b-a3b-reasoning, nemotron-3.5-super-vl. Version 2 judges: prime-intellect/intellect-4, z-ai/glm-5.3, particle-ai/particle-1. The models that passed the probes most reliably play the advocates, because an advocate failure stops the run and a judge failure does not.
+- **D1** Models. Paid OpenRouter models on the author's own key, which has a $2 credit limit. Free :free models were tried first. None of the eight Version 2 runs that used them on 28 Dec completed (rate limits, dropped connections, tokens run out), and each failed somewhere new. A trial now costs about a cent. Version 1: nvidia/nemotron-3.5-lightning. Version 2 advocates: nvidia/nemotron-3.5-lightning, mistralai/mistral-small-3.2-24b-instruct, openai/gpt-oss-20b, tencent/hy4.1-flash. Version 2 judges: deepseek/deepseek-v4.1-flash-1214, qwen/qwen3.7-flash, google/gemma-4-31b-it. Version 2 uses seven models from seven makers.
 - **D2** Temperature 0.7 for advocates and 0.3 for judges. Reasoning effort minimal for every call, because three models refuse none. max_tokens 16000, raised from 8000 after two free models ran out of tokens in live trials. Rate-limit waits 30 and 90 seconds.
 
 
@@ -285,3 +285,4 @@ The specification is a hypothesis. Each revision records what changed it.
 - 0.7, 28 Dec, after the free-model probes: R36. The course key is spent, so the app runs on free models, whose providers answer 429 for a while and then work again.
 - 0.8, 28 Dec, after the live runs: D1 and D2 decided. Two reader pitfalls added from the review of the Version 1 judgments. N4 revised, because a trial on free models takes about 10 to 20 minutes.
 - 0.9, 28 Dec, after the Turn 07 live trials: D2 revised to max_tokens 16000, because nemotron as a judge and flint as an advocate used the whole 8000.
+- 0.10, 28 Dec, before deployment: D1 revised to paid models on the author's key with a $2 limit, after none of eight Version 2 runs on free models completed. The first complete Version 2 run took under 5 minutes and cost $0.0077. N4 revised.

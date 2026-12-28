@@ -91,6 +91,7 @@ When I ask for a plan, list the files you will touch, the requirement IDs each s
 - Turn 06b: reasoning effort on every call, max_tokens 4000, finish_reason recorded. The course key is spent, so the app uses free models.
 - Turn 06c: rate-limit errors waited out and retried (R36). Version 1 reference run stored. Failed runs kept in runs/failed/.
 - Turn 07: Streamlit interface in app.py over a pure tribunal/view.py. Both versions' stored runs, live trial behind the access code, daily cap, costs, downloads. Version 2 reference run is partial.
+- Turn 08: deployment checks and tests. Models moved to paid (D1 revised). Complete Version 2 reference run stored.
 
 ## Decisions log
 
@@ -113,4 +114,5 @@ Each entry says what was decided and why, on the day it was decided.
 - 2026-12-28: D1. Version 1 uses nvidia/nemotron-3.5-lightning:free. Version 2 uses nemotron-3.5-lightning, recursive/flint-v1.1, nemotron-3-nano-omni-30b-a3b-reasoning and nemotron-3.5-super-vl for the advocates, and prime-intellect/intellect-4, z-ai/glm-5.3 and particle-ai/particle-1 for the judges, all :free. The most reliable models play the advocates, because an advocate failure stops the run.
 - 2026-12-28: D2. Temperature 0.7 for advocates and 0.3 for judges. Reasoning effort minimal, because three models refuse none. max_tokens 8000. Rate-limit waits 30 and 90 seconds.
 - 2026-12-28: D2 revised. max_tokens 16000, because free models ran out of 8000 in two live trials (Turn 07).
+- 2026-12-28: D1 revised. Paid models on the author's own key ($2 credit limit), because none of eight Version 2 runs on free models completed. Version 1: nvidia/nemotron-3.5-lightning. Version 2: nemotron-3.5-lightning, mistral-small-3.2-24b-instruct, gpt-oss-20b and hy4.1-flash for the advocates, deepseek-v4.1-flash-1214, qwen3.7-flash and gemma-4-31b-it for the judges. OpenCode never uses this key.
 - Open: none of D1 to D7.

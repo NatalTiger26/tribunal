@@ -70,6 +70,26 @@ Deployment log notes. Live checks 1 to 6 on the deployed app. Cost of the live t
 
 Checked again on a clean environment: uv run pytest 336 passed.
 
+Models before deployment (D1 revised, SPEC 0.10). None of the eight Version 2 runs that used free models on 28 Dec completed, and each failed somewhere new: rate-limited judges, ADV-D2 out of tokens, dropped connections on ADV-D1 and ADV-D2. The last three are below, and all are in runs/failed/ or the Turn 06c and 07 notes. Moving one model at a time to a paid model did not stop it, because the next free model failed instead. I made my own OpenRouter key with a $2 credit limit and moved all eight model slots to cheap paid models. OpenCode never uses this key.
+
+| Run | Models | Result | Time | Cost |
+|---|---|---|---|---|
+| 2026-12-28-1945-v2 | free | partial, all three judges 429 | about 17 min | $0 |
+| 2026-12-28-2054-v2 | free judges paid | failed, ADV-D2 (flint) connection error | 4 min | $0 |
+| 2026-12-28-2107-v2 | ADV-D2 paid | failed, ADV-D1 (nemotron free) connection error | 5 min | $0 |
+| 2026-12-28-2119-v2 | all paid | completed, 7 of 7 | under 5 min | $0.0077 |
+| 2026-12-28-2152-v1 | all paid | completed, 7 of 7 | about 1.5 min | $0.0069 |
+
+The failed runs are in runs/failed/. Probe (check_models.py) before the runs: all seven paid models answered, total $0.0002. Key usage after both runs: $0.013 of $2.
+
+Review of the judgments with the five questions (Claude's review, for me to confirm).
+
+Version 2, 2119 run: JDG-A (DeepSeek) NOT JUSTIFIED, passes all five, and answers its own Grey Worm question. JDG-B (Qwen) JUSTIFIED. Reason 3 cites F6 for a claim F6 does not support, and its answer says waiting "would have guaranteed more deaths", stating Q1 and Q2 as fact. JDG-C (Gemma) JUSTIFIED. Facts cited correctly, F5 included, but it calls further massacres "a foreseeable certainty", a prediction not labelled as one (E2), and its doubt only implies what would change the verdict.
+
+Version 1, 2152 run on the paid model: NOT JUSTIFIED from all three judges. JDG-B's answer says Jon "could have withdrawn his support or publicly opposed her", treating Q2 as settled in the other direction.
+
+What the runs show: JDG-A said NOT JUSTIFIED in every run. JDG-B said JUSTIFIED in three runs and NOT JUSTIFIED in this one, on the same model with temperature 0.3, so its verdict varies from run to run. One run per version cannot separate the effect of the model from that run-to-run variation, so the difference between Version 1 and Version 2 is shown, not explained. JDG-B treating an open question as settled appeared on two models, in both directions, which points to the role rather than the model.
+
 ## 8. Outcome
 
 Live address:

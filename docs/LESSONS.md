@@ -13,3 +13,4 @@ Corrections made once, so they are not made again. Each line is a rule and the t
 - Never run the coding agent on the app's key. The build turns spent the whole course key (Turn 06b).
 - Free models answer 429 for a while and then work again. One probe proves little. Probe twice and plan for waits (Turn 06b).
 - Changing any input on a Streamlit page restarts the script and ends a long trial running in it. Tell the user to leave the page alone (Turn 07).
+- Free models fail in a new place on almost every run. Swapping one failing model at a time wastes hours. For a demo that must work, a cheap paid model on a key with a hard credit limit costs about a cent a trial (Turn 08).
